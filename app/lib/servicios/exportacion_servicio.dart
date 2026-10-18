@@ -89,7 +89,7 @@ class ExportacionServicio {
     DateTime? generado,
   }) async {
     final ahora = generado ?? DateTime.now();
-    final desde = soloDia(ahora).subtract(Duration(days: dias - 1));
+    final desde = sumarDias(ahora, -(dias - 1));
     final periodo = [
       for (final s in sesiones)
         if (!s.fecha.isBefore(desde)) s,

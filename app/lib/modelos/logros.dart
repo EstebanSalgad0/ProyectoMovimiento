@@ -5,13 +5,24 @@ import 'sesion.dart';
 
 DateTime soloDia(DateTime f) => DateTime(f.year, f.month, f.day);
 
+/// Suma días de calendario. No usa `Duration(days: n)` porque un día con cambio
+/// de horario dura 23 o 25 horas y el resultado caería en otra fecha.
+DateTime sumarDias(DateTime f, int dias) => DateTime(f.year, f.month, f.day + dias);
+
+/// Días de calendario entre dos fechas (sin importar la hora ni el horario de verano).
+int diasEntre(DateTime desde, DateTime hasta) => DateTime.utc(
+  hasta.year,
+  hasta.month,
+  hasta.day,
+).difference(DateTime.utc(desde.year, desde.month, desde.day)).inDays;
+
 /// Lunes de la semana de [f].
-DateTime inicioSemana(DateTime f) => soloDia(f).subtract(Duration(days: f.weekday - 1));
+DateTime inicioSemana(DateTime f) => sumarDias(f, -(f.weekday - 1));
 
 /// Días distintos con actividad en la semana actual (lunes a domingo).
 int diasActivosSemana(Iterable<DateTime> fechas, {DateTime? hoy}) {
   final lunes = inicioSemana(hoy ?? DateTime.now());
-  final fin = lunes.add(const Duration(days: 7));
+  final fin = sumarDias(lunes, 7);
   return {
     for (final f in fechas)
       if (!f.isBefore(lunes) && f.isBefore(fin)) soloDia(f),
@@ -22,11 +33,11 @@ int diasActivosSemana(Iterable<DateTime> fechas, {DateTime? hoy}) {
 int rachaDias(Iterable<DateTime> fechas, {DateTime? hoy}) {
   final dias = {for (final f in fechas) soloDia(f)};
   var dia = soloDia(hoy ?? DateTime.now());
-  if (!dias.contains(dia)) dia = dia.subtract(const Duration(days: 1));
+  if (!dias.contains(dia)) dia = sumarDias(dia, -1);
   var racha = 0;
   while (dias.contains(dia)) {
     racha++;
-    dia = dia.subtract(const Duration(days: 1));
+    dia = sumarDias(dia, -1);
   }
   return racha;
 }
@@ -37,7 +48,7 @@ int mejorRacha(Iterable<DateTime> fechas) {
   var mejor = 0, actual = 0;
   DateTime? anterior;
   for (final d in dias) {
-    actual = (anterior != null && d.difference(anterior).inDays == 1) ? actual + 1 : 1;
+    actual = (anterior != null && diasEntre(anterior, d) == 1) ? actual + 1 : 1;
     if (actual > mejor) mejor = actual;
     anterior = d;
   }
@@ -47,11 +58,10 @@ int mejorRacha(Iterable<DateTime> fechas) {
 /// Actividad por día para el calendario (semanas completas, de lunes a domingo).
 Map<DateTime, int> mapaActividad(Iterable<DateTime> fechas, {int semanas = 12, DateTime? hoy}) {
   final lunesActual = inicioSemana(hoy ?? DateTime.now());
-  final desde = lunesActual.subtract(Duration(days: 7 * (semanas - 1)));
+  final desde = sumarDias(lunesActual, -7 * (semanas - 1));
   final mapa = <DateTime, int>{};
   for (var i = 0; i < semanas * 7; i++) {
-    final d = desde.add(Duration(days: i));
-    mapa[DateTime(d.year, d.month, d.day)] = 0;
+    mapa[sumarDias(desde, i)] = 0;
   }
   for (final f in fechas) {
     final d = soloDia(f);

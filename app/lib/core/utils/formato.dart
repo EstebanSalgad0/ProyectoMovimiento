@@ -14,7 +14,7 @@ class Formato {
   static String inicialDia(DateTime f) => _diasCortos[f.weekday - 1][0].toUpperCase();
 
   static int _diasDesde(DateTime f, DateTime ahora) =>
-      DateTime(ahora.year, ahora.month, ahora.day).difference(DateTime(f.year, f.month, f.day)).inDays;
+      DateTime.utc(ahora.year, ahora.month, ahora.day).difference(DateTime.utc(f.year, f.month, f.day)).inDays;
 
   /// "Hoy, 14:05" · "Ayer, 09:12" · "lun 3 oct, 18:20"
   static String fechaRelativa(DateTime f, {DateTime? ahora}) {

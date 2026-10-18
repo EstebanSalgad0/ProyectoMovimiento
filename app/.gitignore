@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Poses exportadas para Blender (se regeneran con tool/animaciones/exportar_poses_test.dart)
+/tool/animaciones/poses/

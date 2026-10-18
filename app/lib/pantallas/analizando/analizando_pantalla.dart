@@ -231,14 +231,13 @@ class _PulsoState extends State<_Pulso> with SingleTickerProviderStateMixin {
           child: Container(
             width: 132,
             height: 132,
-            decoration: BoxDecoration(gradient: p.gradiente, shape: BoxShape.circle),
-            padding: const EdgeInsets.all(20),
-            child: IlustracionEjercicio(
-              ejercicioId: widget.ejercicioId,
-              animada: true,
-              conFondo: false,
-              color: AppColores.blanco,
+            decoration: BoxDecoration(
+              color: p.superficie,
+              shape: BoxShape.circle,
+              border: Border.all(color: p.primarioSuave, width: 6),
             ),
+            padding: const EdgeInsets.all(8),
+            child: IlustracionEjercicio(ejercicioId: widget.ejercicioId, animada: true, conFondo: false),
           ),
         ),
       ),

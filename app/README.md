@@ -27,8 +27,12 @@ lib/
 │   ├── config/                AppConfig (nombre, URL por defecto, aviso)
 │   ├── tema/                  Paleta clara/oscura (PaletaApp), tipografía y ThemeData
 │   ├── utils/                 Formatos en español y presentación (íconos, colores por severidad)
+│   ├── animacion/             Coreografías de los ejercicios (poses clave, ritmo y fases) y esqueleto con
+│   │                          cinemática inversa; de aquí salen las animaciones 3D (tool/animaciones/)
 │   └── widgets/               Componentes: Tarjeta, BotonPrincipal, AnilloPuntaje, IlustracionEjercicio,
 │                              LogoMovimiento, AvatarUsuario, hoja de sensaciones, aviso de logros…
+├── demo/                      Cuentas de demostración: generador de movimientos sintéticos (mismo modelo
+│                              que compartido/fixtures) que pasa por el motor, y los planes de cada cuenta
 ├── estado/proveedores.dart    Riverpod: ajustes, sesión, historial, evaluaciones, rutinas, objetivos, logros
 ├── modelos/                   Usuario (perfil completo), Sesion (+sensaciones, rutina), Rutina y
 │                              PlanSesionGuiada, EvaluacionFuncional (STS 30 s, rango articular),
@@ -64,6 +68,16 @@ lib/
   cp ../compartido/ejercicios.json assets/especificacion/ejercicios.json
   ```
 
+## Animaciones de los ejercicios
+
+Cada ejercicio es una animación 3D renderizada en Blender (WebP animado con fondo transparente en
+`assets/animaciones/`, ~850 KB cada una, en versión mujer y hombre). Las poses salen de
+`lib/core/animacion/coreografias.dart`, las mismas que usa la app para mostrar la fase ("Bajando",
+"Subiendo"), así el indicador queda sincronizado con el video. `IlustracionEjercicio` reproduce el WebP
+cuadro a cuadro (pausa y cámara lenta) y usa una imagen fija en las miniaturas.
+
+Cómo regenerarlas, cambiar el personaje o agregar un ejercicio: [tool/animaciones/README.md](tool/animaciones/README.md).
+
 ## Ícono
 
 El ícono es el mismo logo que se dibuja en la app (`core/widgets/logo.dart`). Para regenerarlo:
@@ -77,7 +91,7 @@ python tool/generar_iconos.py                                 # Android (adaptab
 
 ```bash
 flutter analyze
-flutter test                                  # motor, modelos, servicios y flujos de pantallas (89)
+flutter test                                  # motor, modelos, servicios, datos demo y flujos (95)
 flutter test test_capturas --update-goldens   # regenera ../docs/capturas
 ```
 

@@ -14,6 +14,7 @@ import '../../estado/proveedores.dart';
 import '../../rutas.dart';
 import '../../servicios/auth_servicio.dart';
 import '../../servicios/servicio_ia.dart';
+import '../../core/widgets/movimiento.dart';
 
 /// Perfil, logros, ajustes de entrenamiento, apariencia, servidor y datos.
 class CuentaPantalla extends ConsumerWidget {
@@ -54,316 +55,318 @@ class CuentaPantalla extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
-          children: [
-            Text('Cuenta', style: context.textos.headlineMedium),
-            const SizedBox(height: 16),
-            if (usuario != null)
-              Tarjeta(
-                padding: const EdgeInsets.all(18),
-                onTap: () => context.push(Rutas.perfil),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        AvatarUsuario(usuario: usuario),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(usuario.nombre, style: context.textos.titleMedium),
-                              const SizedBox(height: 2),
-                              Text(
-                                usuario.email.isEmpty ? '@${usuario.usuario}' : usuario.email,
-                                style: context.textos.bodySmall,
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: [
-                                  ChipDato(texto: usuario.rol.etiqueta, color: p.primario, fondo: p.primarioSuave),
-                                  ChipDato(texto: Formato.plural(sesiones, 'sesión', 'sesiones')),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.chevron_right_rounded, color: p.textoTerciario),
-                      ],
-                    ),
-                    if (usuario.avancePerfil < 1) ...[
-                      const SizedBox(height: 14),
+        child: ZonaAparicion(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+            children: escalonar([
+              Text('Cuenta', style: context.textos.headlineMedium),
+              const SizedBox(height: 16),
+              if (usuario != null)
+                Tarjeta(
+                  padding: const EdgeInsets.all(18),
+                  onTap: () => context.push(Rutas.perfil),
+                  child: Column(
+                    children: [
                       Row(
                         children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: LinearProgressIndicator(
-                                value: usuario.avancePerfil,
-                                minHeight: 7,
-                                backgroundColor: p.superficieAlta,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Perfil ${(usuario.avancePerfil * 100).round()} %',
-                            style: context.textos.labelMedium?.copyWith(color: p.primario),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            const SizedBox(height: 12),
-            Tarjeta(
-              onTap: () => context.push(Rutas.logros),
-              child: Row(
-                children: [
-                  IconoCaja(icono: Icons.emoji_events_rounded, color: p.advertencia, fondo: p.advertenciaSuave),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Logros', style: context.textos.titleSmall),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${desbloqueados.length} de ${logros.length} desbloqueados',
-                          style: context.textos.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  for (final l in desbloqueados.take(3))
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(gradient: p.gradiente, shape: BoxShape.circle),
-                        child: Icon(l.icono, size: 16, color: AppColores.blanco),
-                      ),
-                    ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.chevron_right_rounded, color: p.textoTerciario),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            const EncabezadoSeccion(titulo: 'Entrenamiento'),
-            Tarjeta(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                children: [
-                  if (usuario != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.flag_outlined),
+                          AvatarUsuario(usuario: usuario),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Meta semanal', style: context.textos.bodyLarge),
-                                Text('Días de entrenamiento', style: context.textos.bodySmall),
+                                Text(usuario.nombre, style: context.textos.titleMedium),
+                                const SizedBox(height: 2),
+                                Text(
+                                  usuario.email.isEmpty ? '@${usuario.usuario}' : usuario.email,
+                                  style: context.textos.bodySmall,
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    ChipDato(texto: usuario.rol.etiqueta, color: p.primario, fondo: p.primarioSuave),
+                                    ChipDato(texto: Formato.plural(sesiones, 'sesión', 'sesiones')),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Menos días',
-                            onPressed: usuario.metaSemanal > 1
-                                ? () => ref
-                                      .read(authProvider.notifier)
-                                      .actualizarPerfil(usuario.copyWith(metaSemanal: usuario.metaSemanal - 1))
-                                : null,
-                            icon: const Icon(Icons.remove_circle_outline_rounded),
-                          ),
-                          Text('${usuario.metaSemanal}', style: AppTipo.numero(20, p.texto)),
-                          IconButton(
-                            tooltip: 'Más días',
-                            onPressed: usuario.metaSemanal < 7
-                                ? () => ref
-                                      .read(authProvider.notifier)
-                                      .actualizarPerfil(usuario.copyWith(metaSemanal: usuario.metaSemanal + 1))
-                                : null,
-                            icon: const Icon(Icons.add_circle_outline_rounded),
+                          Icon(Icons.chevron_right_rounded, color: p.textoTerciario),
+                        ],
+                      ),
+                      if (usuario.avancePerfil < 1) ...[
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: usuario.avancePerfil,
+                                  minHeight: 7,
+                                  backgroundColor: p.superficieAlta,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Perfil ${(usuario.avancePerfil * 100).round()} %',
+                              style: context.textos.labelMedium?.copyWith(color: p.primario),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Tarjeta(
+                onTap: () => context.push(Rutas.logros),
+                child: Row(
+                  children: [
+                    IconoCaja(icono: Icons.emoji_events_rounded, color: p.advertencia, fondo: p.advertenciaSuave),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Logros', style: context.textos.titleSmall),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${desbloqueados.length} de ${logros.length} desbloqueados',
+                            style: context.textos.bodySmall,
                           ),
                         ],
                       ),
                     ),
-                  const Divider(indent: 16, endIndent: 16),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.record_voice_over_outlined),
-                    title: const Text('Indicaciones por voz'),
-                    subtitle: const Text('Cuenta repeticiones y dice qué corregir'),
-                    value: ajustes.voz,
-                    onChanged: notificador.cambiarVoz,
-                  ),
-                  if (ajustes.voz)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<double>(
-                          segments: const [
-                            ButtonSegment(value: 0.4, label: Text('Lenta')),
-                            ButtonSegment(value: 0.5, label: Text('Normal')),
-                            ButtonSegment(value: 0.6, label: Text('Rápida')),
-                          ],
-                          selected: {ajustes.velocidadVoz},
-                          showSelectedIcon: false,
-                          onSelectionChanged: (s) => notificador.cambiarVelocidadVoz(s.first),
+                    for (final l in desbloqueados.take(3))
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(gradient: p.gradiente, shape: BoxShape.circle),
+                          child: Icon(l.icono, size: 16, color: AppColores.blanco),
                         ),
                       ),
-                    ),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.vibration_rounded),
-                    title: const Text('Vibrar en cada repetición'),
-                    value: ajustes.vibracion,
-                    onChanged: notificador.cambiarVibracion,
-                  ),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.accessibility_new_rounded),
-                    title: const Text('Mostrar esqueleto'),
-                    subtitle: const Text('Dibuja los puntos del cuerpo sobre la cámara'),
-                    value: ajustes.mostrarEsqueleto,
-                    onChanged: notificador.cambiarMostrarEsqueleto,
-                  ),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.camera_front_outlined),
-                    title: const Text('Usar cámara frontal'),
-                    subtitle: const Text('Para verte mientras entrenas'),
-                    value: ajustes.camaraFrontal,
-                    onChanged: notificador.cambiarCamaraFrontal,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Cuenta regresiva antes de empezar', style: context.textos.bodyLarge),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: SegmentedButton<int>(
-                            segments: const [
-                              ButtonSegment(value: 3, label: Text('3 s')),
-                              ButtonSegment(value: 5, label: Text('5 s')),
-                              ButtonSegment(value: 10, label: Text('10 s')),
-                            ],
-                            selected: {ajustes.cuentaRegresiva},
-                            showSelectedIcon: false,
-                            onSelectionChanged: (s) => notificador.cambiarCuentaRegresiva(s.first),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            const EncabezadoSeccion(titulo: 'Apariencia'),
-            Tarjeta(
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('Sistema'),
-                      icon: Icon(Icons.brightness_auto_rounded),
-                    ),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Claro'), icon: Icon(Icons.light_mode_rounded)),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro'), icon: Icon(Icons.dark_mode_rounded)),
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right_rounded, color: p.textoTerciario),
                   ],
-                  selected: {ajustes.tema},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => notificador.cambiarTema(s.first),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            const EncabezadoSeccion(titulo: 'Servidor de análisis de video'),
-            const _TarjetaServidor(),
-            const SizedBox(height: 24),
-
-            const EncabezadoSeccion(titulo: 'Cuenta y datos'),
-            Tarjeta(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.person_outline_rounded),
-                    title: const Text('Mi perfil'),
-                    subtitle: const Text('Datos personales, objetivo y salud'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(Rutas.perfil),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline_rounded),
-                    title: const Text('Cambiar contraseña'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _cambiarContrasena(context),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.privacy_tip_outlined),
-                    title: const Text('Datos y privacidad'),
-                    subtitle: const Text('Reporte PDF, exportar, borrar datos'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(Rutas.datos),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            const EncabezadoSeccion(titulo: 'Acerca de'),
-            Tarjeta(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.info_outline_rounded),
-                    title: const Text(AppConfig.nombreCompleto),
-                    subtitle: Text('Versión ${AppConfig.version} · ${AppConfig.nivelMadurez}'),
-                  ),
-                  const ListTile(
-                    leading: Icon(Icons.health_and_safety_outlined),
-                    title: Text('Aviso'),
-                    subtitle: Text(AppConfig.avisoMedico),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.description_outlined),
-                    title: const Text('Licencias de software'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => showLicensePage(
-                      context: context,
-                      applicationName: AppConfig.nombreCompleto,
-                      applicationVersion: AppConfig.version,
+              const EncabezadoSeccion(titulo: 'Entrenamiento'),
+              Tarjeta(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  children: [
+                    if (usuario != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.flag_outlined),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Meta semanal', style: context.textos.bodyLarge),
+                                  Text('Días de entrenamiento', style: context.textos.bodySmall),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Menos días',
+                              onPressed: usuario.metaSemanal > 1
+                                  ? () => ref
+                                        .read(authProvider.notifier)
+                                        .actualizarPerfil(usuario.copyWith(metaSemanal: usuario.metaSemanal - 1))
+                                  : null,
+                              icon: const Icon(Icons.remove_circle_outline_rounded),
+                            ),
+                            Text('${usuario.metaSemanal}', style: AppTipo.numero(20, p.texto)),
+                            IconButton(
+                              tooltip: 'Más días',
+                              onPressed: usuario.metaSemanal < 7
+                                  ? () => ref
+                                        .read(authProvider.notifier)
+                                        .actualizarPerfil(usuario.copyWith(metaSemanal: usuario.metaSemanal + 1))
+                                  : null,
+                              icon: const Icon(Icons.add_circle_outline_rounded),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const Divider(indent: 16, endIndent: 16),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.record_voice_over_outlined),
+                      title: const Text('Indicaciones por voz'),
+                      subtitle: const Text('Cuenta repeticiones y dice qué corregir'),
+                      value: ajustes.voz,
+                      onChanged: notificador.cambiarVoz,
                     ),
-                  ),
-                ],
+                    if (ajustes.voz)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<double>(
+                            segments: const [
+                              ButtonSegment(value: 0.4, label: Text('Lenta')),
+                              ButtonSegment(value: 0.5, label: Text('Normal')),
+                              ButtonSegment(value: 0.6, label: Text('Rápida')),
+                            ],
+                            selected: {ajustes.velocidadVoz},
+                            showSelectedIcon: false,
+                            onSelectionChanged: (s) => notificador.cambiarVelocidadVoz(s.first),
+                          ),
+                        ),
+                      ),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.vibration_rounded),
+                      title: const Text('Vibrar en cada repetición'),
+                      value: ajustes.vibracion,
+                      onChanged: notificador.cambiarVibracion,
+                    ),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.accessibility_new_rounded),
+                      title: const Text('Mostrar esqueleto'),
+                      subtitle: const Text('Dibuja los puntos del cuerpo sobre la cámara'),
+                      value: ajustes.mostrarEsqueleto,
+                      onChanged: notificador.cambiarMostrarEsqueleto,
+                    ),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.camera_front_outlined),
+                      title: const Text('Usar cámara frontal'),
+                      subtitle: const Text('Para verte mientras entrenas'),
+                      value: ajustes.camaraFrontal,
+                      onChanged: notificador.cambiarCamaraFrontal,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Cuenta regresiva antes de empezar', style: context.textos.bodyLarge),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<int>(
+                              segments: const [
+                                ButtonSegment(value: 3, label: Text('3 s')),
+                                ButtonSegment(value: 5, label: Text('5 s')),
+                                ButtonSegment(value: 10, label: Text('10 s')),
+                              ],
+                              selected: {ajustes.cuentaRegresiva},
+                              showSelectedIcon: false,
+                              onSelectionChanged: (s) => notificador.cambiarCuentaRegresiva(s.first),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            BotonPrincipal(
-              texto: 'Cerrar sesión',
-              icono: Icons.logout_rounded,
-              variante: VarianteBoton.secundario,
-              onPressed: () => _confirmarCerrarSesion(context, ref),
-            ),
-          ],
+              const SizedBox(height: 24),
+
+              const EncabezadoSeccion(titulo: 'Apariencia'),
+              Tarjeta(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('Sistema'),
+                        icon: Icon(Icons.brightness_auto_rounded),
+                      ),
+                      ButtonSegment(value: ThemeMode.light, label: Text('Claro'), icon: Icon(Icons.light_mode_rounded)),
+                      ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro'), icon: Icon(Icons.dark_mode_rounded)),
+                    ],
+                    selected: {ajustes.tema},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (s) => notificador.cambiarTema(s.first),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              const EncabezadoSeccion(titulo: 'Servidor de análisis de video'),
+              const _TarjetaServidor(),
+              const SizedBox(height: 24),
+
+              const EncabezadoSeccion(titulo: 'Cuenta y datos'),
+              Tarjeta(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.person_outline_rounded),
+                      title: const Text('Mi perfil'),
+                      subtitle: const Text('Datos personales, objetivo y salud'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push(Rutas.perfil),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.lock_outline_rounded),
+                      title: const Text('Cambiar contraseña'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _cambiarContrasena(context),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.privacy_tip_outlined),
+                      title: const Text('Datos y privacidad'),
+                      subtitle: const Text('Reporte PDF, exportar, borrar datos'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push(Rutas.datos),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              const EncabezadoSeccion(titulo: 'Acerca de'),
+              Tarjeta(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.info_outline_rounded),
+                      title: const Text(AppConfig.nombreCompleto),
+                      subtitle: Text('Versión ${AppConfig.version} · ${AppConfig.nivelMadurez}'),
+                    ),
+                    const ListTile(
+                      leading: Icon(Icons.health_and_safety_outlined),
+                      title: Text('Aviso'),
+                      subtitle: Text(AppConfig.avisoMedico),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.description_outlined),
+                      title: const Text('Licencias de software'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: AppConfig.nombreCompleto,
+                        applicationVersion: AppConfig.version,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              BotonPrincipal(
+                texto: 'Cerrar sesión',
+                icono: Icons.logout_rounded,
+                variante: VarianteBoton.secundario,
+                onPressed: () => _confirmarCerrarSesion(context, ref),
+              ),
+            ]),
+          ),
         ),
       ),
     );

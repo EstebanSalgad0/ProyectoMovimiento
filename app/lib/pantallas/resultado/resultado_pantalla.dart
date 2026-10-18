@@ -19,6 +19,7 @@ import '../../modelos/sesion.dart';
 import '../../motor/especificacion.dart';
 import '../../rutas.dart';
 import 'componentes_resultado.dart';
+import '../../core/widgets/movimiento.dart';
 
 class ResultadoPantalla extends ConsumerWidget {
   final String sesionId;
@@ -120,218 +121,220 @@ class ResultadoPantalla extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
-        children: [
-          // Resumen principal
-          Tarjeta(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    AnilloPuntaje(puntaje: s.puntaje, tamano: 124, grosor: 11, animar: esNueva),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          InsigniaEstado(estado: s.estado),
-                          const SizedBox(height: 8),
-                          Text(nombre, style: context.textos.titleLarge),
-                          const SizedBox(height: 6),
-                          Text(
-                            Presentacion.mensajePuntaje(s.puntaje, reps),
-                            style: context.textos.bodySmall?.copyWith(color: p.textoSecundario),
-                          ),
-                        ],
+      body: ZonaAparicion(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+          children: escalonar([
+            // Resumen principal
+            Tarjeta(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      AnilloPuntaje(puntaje: s.puntaje, tamano: 124, grosor: 11, animar: esNueva),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            InsigniaEstado(estado: s.estado),
+                            const SizedBox(height: 8),
+                            Text(nombre, style: context.textos.titleLarge),
+                            const SizedBox(height: 6),
+                            Text(
+                              Presentacion.mensajePuntaje(s.puntaje, reps),
+                              style: context.textos.bodySmall?.copyWith(color: p.textoSecundario),
+                            ),
+                          ],
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChipDato(
+                        texto: s.origen.etiqueta,
+                        icono: s.origen == OrigenSesion.tiempoReal ? Icons.bolt_rounded : Icons.movie_rounded,
+                      ),
+                      ChipDato(texto: Formato.fechaRelativa(s.fecha), icono: Icons.schedule_rounded),
+                      if (anterior != null) _ChipComparacion(diferencia: s.puntaje - anterior.puntaje),
+                      if (s.rutina != null)
+                        GestureDetector(
+                          onTap: () => context.push(Rutas.ejecucion(s.rutina!.ejecucionId)),
+                          child: ChipDato(
+                            texto: '${s.rutina!.rutinaNombre} · serie ${s.rutina!.serie}/${s.rutina!.totalSeries}',
+                            icono: Icons.playlist_play_rounded,
+                            color: p.acento,
+                            fondo: p.acentoSuave,
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (s.tieneEsqueleto || s.videoRuta != null) ...[
+                    const SizedBox(height: 16),
+                    BotonPrincipal(
+                      texto: s.videoRuta != null ? 'Ver video con esqueleto' : 'Revisar movimiento',
+                      icono: Icons.slow_motion_video_rounded,
+                      variante: VarianteBoton.suave,
+                      onPressed: () => context.push(Rutas.revision(s.id)),
                     ),
                   ],
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ChipDato(
-                      texto: s.origen.etiqueta,
-                      icono: s.origen == OrigenSesion.tiempoReal ? Icons.bolt_rounded : Icons.movie_rounded,
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            TarjetaSensaciones(sensaciones: s.sensaciones, onEditar: registrarSensaciones),
+            const SizedBox(height: 14),
+
+            // Indicadores
+            if (r.esV2) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: TileEstadistica(
+                      icono: Icons.repeat_rounded,
+                      valor: '$reps',
+                      etiqueta: incompletas > 0 ? '+$incompletas incompletas' : 'Repeticiones',
                     ),
-                    ChipDato(texto: Formato.fechaRelativa(s.fecha), icono: Icons.schedule_rounded),
-                    if (anterior != null) _ChipComparacion(diferencia: s.puntaje - anterior.puntaje),
-                    if (s.rutina != null)
-                      GestureDetector(
-                        onTap: () => context.push(Rutas.ejecucion(s.rutina!.ejecucionId)),
-                        child: ChipDato(
-                          texto: '${s.rutina!.rutinaNombre} · serie ${s.rutina!.serie}/${s.rutina!.totalSeries}',
-                          icono: Icons.playlist_play_rounded,
-                          color: p.acento,
-                          fondo: p.acentoSuave,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TileEstadistica(
+                      icono: Icons.straighten_rounded,
+                      valor: r.metricas['rango_promedio'] == null
+                          ? '—'
+                          : '${Formato.numero(r.metricas['rango_promedio']!, 0)}$unidad',
+                      etiqueta: 'Rango prom.',
+                      color: p.acento,
+                      fondo: p.acentoSuave,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TileEstadistica(
+                      icono: Icons.timer_outlined,
+                      valor: r.metricas['duracion_rep_promedio_s'] == null
+                          ? '—'
+                          : Formato.segundos(r.metricas['duracion_rep_promedio_s']!),
+                      etiqueta: 'Por rep.',
+                      color: p.info,
+                      fondo: p.infoSuave,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+            ],
+
+            // Gráfico
+            if (r.serie != null && r.serie!.tieneDatos) ...[
+              EncabezadoSeccion(titulo: '${r.serie!.nombre} durante la sesión'),
+              Tarjeta(
+                padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
+                child: GraficoSenal(serie: r.serie!, repeticiones: r.repeticiones, objetivo: _objetivo(spec)),
+              ),
+              const SizedBox(height: 24),
+            ],
+
+            // Repeticiones
+            if (r.repeticiones.isNotEmpty) ...[
+              EncabezadoSeccion(titulo: 'Por repetición', accion: 'Toca para ver detalle', onAccion: null),
+              SizedBox(
+                height: 136,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  itemCount: r.repeticiones.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, i) => ChipRepeticion(
+                    rep: r.repeticiones[i],
+                    onTap: () => mostrarDetalleRepeticion(context, r.repeticiones[i], spec),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+
+            // Correcciones
+            if (correcciones.isNotEmpty) ...[
+              const EncabezadoSeccion(titulo: 'Para mejorar'),
+              for (final h in correcciones)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TarjetaHallazgo(hallazgo: h),
+                ),
+              const SizedBox(height: 14),
+            ],
+
+            // Aciertos
+            if (r.aciertos.isNotEmpty) ...[
+              const EncabezadoSeccion(titulo: 'Lo que hiciste bien'),
+              Tarjeta(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < r.aciertos.length; i++)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: i == r.aciertos.length - 1 ? 0 : 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.check_circle_rounded, color: p.exito, size: 22),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(r.aciertos[i].mensaje, style: context.textos.bodyMedium)),
+                          ],
                         ),
                       ),
                   ],
                 ),
-                if (s.tieneEsqueleto || s.videoRuta != null) ...[
-                  const SizedBox(height: 16),
-                  BotonPrincipal(
-                    texto: s.videoRuta != null ? 'Ver video con esqueleto' : 'Revisar movimiento',
-                    icono: Icons.slow_motion_video_rounded,
-                    variante: VarianteBoton.suave,
-                    onPressed: () => context.push(Rutas.revision(s.id)),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          TarjetaSensaciones(sensaciones: s.sensaciones, onEditar: registrarSensaciones),
-          const SizedBox(height: 14),
-
-          // Indicadores
-          if (r.esV2) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: TileEstadistica(
-                    icono: Icons.repeat_rounded,
-                    valor: '$reps',
-                    etiqueta: incompletas > 0 ? '+$incompletas incompletas' : 'Repeticiones',
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TileEstadistica(
-                    icono: Icons.straighten_rounded,
-                    valor: r.metricas['rango_promedio'] == null
-                        ? '—'
-                        : '${Formato.numero(r.metricas['rango_promedio']!, 0)}$unidad',
-                    etiqueta: 'Rango prom.',
-                    color: p.acento,
-                    fondo: p.acentoSuave,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TileEstadistica(
-                    icono: Icons.timer_outlined,
-                    valor: r.metricas['duracion_rep_promedio_s'] == null
-                        ? '—'
-                        : Formato.segundos(r.metricas['duracion_rep_promedio_s']!),
-                    etiqueta: 'Por rep.',
-                    color: p.info,
-                    fondo: p.infoSuave,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-          ],
-
-          // Gráfico
-          if (r.serie != null && r.serie!.tieneDatos) ...[
-            EncabezadoSeccion(titulo: '${r.serie!.nombre} durante la sesión'),
-            Tarjeta(
-              padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
-              child: GraficoSenal(serie: r.serie!, repeticiones: r.repeticiones, objetivo: _objetivo(spec)),
-            ),
-            const SizedBox(height: 24),
-          ],
-
-          // Repeticiones
-          if (r.repeticiones.isNotEmpty) ...[
-            EncabezadoSeccion(titulo: 'Por repetición', accion: 'Toca para ver detalle', onAccion: null),
-            SizedBox(
-              height: 136,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                itemCount: r.repeticiones.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (context, i) => ChipRepeticion(
-                  rep: r.repeticiones[i],
-                  onTap: () => mostrarDetalleRepeticion(context, r.repeticiones[i], spec),
-                ),
               ),
-            ),
-            const SizedBox(height: 24),
-          ],
-
-          // Correcciones
-          if (correcciones.isNotEmpty) ...[
-            const EncabezadoSeccion(titulo: 'Para mejorar'),
-            for (final h in correcciones)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TarjetaHallazgo(hallazgo: h),
-              ),
-            const SizedBox(height: 14),
-          ],
-
-          // Aciertos
-          if (r.aciertos.isNotEmpty) ...[
-            const EncabezadoSeccion(titulo: 'Lo que hiciste bien'),
-            Tarjeta(
-              child: Column(
-                children: [
-                  for (var i = 0; i < r.aciertos.length; i++)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: i == r.aciertos.length - 1 ? 0 : 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.check_circle_rounded, color: p.exito, size: 22),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(r.aciertos[i].mensaje, style: context.textos.bodyMedium)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-
-          // Sugerencias y calidad del registro
-          if (sugerencias.isNotEmpty) ...[
-            const EncabezadoSeccion(titulo: 'Sugerencias'),
-            for (final h in sugerencias)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TarjetaHallazgo(hallazgo: h),
-              ),
-            const SizedBox(height: 14),
-          ],
-          if (r.calidad != null) ...[
-            const EncabezadoSeccion(titulo: 'Calidad del registro'),
-            _TarjetaCalidad(calidad: r.calidad!, duracionS: r.duracionS),
-            const SizedBox(height: 24),
-          ],
-
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline_rounded, size: 16, color: p.textoTerciario),
-              const SizedBox(width: 8),
-              Expanded(child: Text(AppConfig.avisoMedico, style: context.textos.bodySmall)),
+              const SizedBox(height: 24),
             ],
-          ),
-          const SizedBox(height: 22),
-          if (spec != null)
-            BotonPrincipal(
-              texto: 'Repetir ejercicio',
-              icono: Icons.replay_rounded,
-              onPressed: () => s.origen == OrigenSesion.tiempoReal
-                  ? context.pushReplacement(Rutas.tiempoRealDe(spec.id))
-                  : context.pushReplacement(Rutas.preparacionDe(spec.id)),
+
+            // Sugerencias y calidad del registro
+            if (sugerencias.isNotEmpty) ...[
+              const EncabezadoSeccion(titulo: 'Sugerencias'),
+              for (final h in sugerencias)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TarjetaHallazgo(hallazgo: h),
+                ),
+              const SizedBox(height: 14),
+            ],
+            if (r.calidad != null) ...[
+              const EncabezadoSeccion(titulo: 'Calidad del registro'),
+              _TarjetaCalidad(calidad: r.calidad!, duracionS: r.duracionS),
+              const SizedBox(height: 24),
+            ],
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline_rounded, size: 16, color: p.textoTerciario),
+                const SizedBox(width: 8),
+                Expanded(child: Text(AppConfig.avisoMedico, style: context.textos.bodySmall)),
+              ],
             ),
-          const SizedBox(height: 10),
-          BotonPrincipal(
-            texto: esNueva ? 'Volver al inicio' : 'Volver',
-            variante: VarianteBoton.secundario,
-            onPressed: salir,
-          ),
-        ],
+            const SizedBox(height: 22),
+            if (spec != null)
+              BotonPrincipal(
+                texto: 'Repetir ejercicio',
+                icono: Icons.replay_rounded,
+                onPressed: () => s.origen == OrigenSesion.tiempoReal
+                    ? context.pushReplacement(Rutas.tiempoRealDe(spec.id))
+                    : context.pushReplacement(Rutas.preparacionDe(spec.id)),
+              ),
+            const SizedBox(height: 10),
+            BotonPrincipal(
+              texto: esNueva ? 'Volver al inicio' : 'Volver',
+              variante: VarianteBoton.secundario,
+              onPressed: salir,
+            ),
+          ]),
+        ),
       ),
     );
   }

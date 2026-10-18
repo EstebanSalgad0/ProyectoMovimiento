@@ -11,6 +11,7 @@ import '../../core/widgets/tarjeta.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/evaluacion.dart';
 import '../../rutas.dart';
+import '../../core/widgets/movimiento.dart';
 
 /// Pruebas funcionales disponibles y su historial (sección de Entrenar).
 class PanelEvaluaciones extends ConsumerWidget {
@@ -26,103 +27,105 @@ class PanelEvaluaciones extends ConsumerWidget {
       ultimaPorArticulacion.putIfAbsent(e.articulacion!, () => e);
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
-      children: [
-        Tarjeta(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  IconoCaja(icono: Icons.event_seat_rounded, color: p.acento, fondo: p.acentoSuave),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Sentarse y pararse 30 s', style: context.textos.titleSmall),
-                        const SizedBox(height: 2),
-                        Text('Fuerza de piernas y riesgo de caídas', style: context.textos.bodySmall),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (sts != null)
+    return ZonaAparicion(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+        children: escalonar([
+          Tarjeta(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
                   children: [
-                    Text('${sts.repeticiones ?? 0}', style: AppTipo.numero(30, p.texto)),
-                    const SizedBox(width: 8),
+                    IconoCaja(icono: Icons.event_seat_rounded, color: p.acento, fondo: p.acentoSuave),
+                    const SizedBox(width: 14),
                     Expanded(
-                      child: Text(
-                        '${(sts.clasificacion ?? ClasificacionSts30.sinReferencia).etiqueta}\n'
-                        '${Formato.fechaRelativa(sts.fecha)}',
-                        style: context.textos.bodySmall,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Sentarse y pararse 30 s', style: context.textos.titleSmall),
+                          const SizedBox(height: 2),
+                          Text('Fuerza de piernas y riesgo de caídas', style: context.textos.bodySmall),
+                        ],
                       ),
                     ),
                   ],
-                )
-              else
-                Text(
-                  'Cuenta cuántas veces te pones de pie en 30 segundos y compara con tu grupo de edad.',
-                  style: context.textos.bodySmall,
                 ),
-              const SizedBox(height: 14),
-              BotonPrincipal(
-                texto: sts == null ? 'Hacer la prueba' : 'Repetir la prueba',
-                icono: Icons.timer_outlined,
-                variante: VarianteBoton.suave,
-                onPressed: () => context.push(Rutas.pruebaSts),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Tarjeta(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  IconoCaja(icono: Icons.architecture_rounded, color: p.primario, fondo: p.primarioSuave),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Goniómetro', style: context.textos.titleSmall),
-                        const SizedBox(height: 2),
-                        Text('Mide el rango de movimiento de una articulación', style: context.textos.bodySmall),
-                      ],
-                    ),
+                const SizedBox(height: 14),
+                if (sts != null)
+                  Row(
+                    children: [
+                      Text('${sts.repeticiones ?? 0}', style: AppTipo.numero(30, p.texto)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${(sts.clasificacion ?? ClasificacionSts30.sinReferencia).etiqueta}\n'
+                          '${Formato.fechaRelativa(sts.fecha)}',
+                          style: context.textos.bodySmall,
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Text(
+                    'Cuenta cuántas veces te pones de pie en 30 segundos y compara con tu grupo de edad.',
+                    style: context.textos.bodySmall,
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  for (final a in Articulacion.values) ...[
-                    if (a != Articulacion.values.first) const SizedBox(width: 8),
+                const SizedBox(height: 14),
+                BotonPrincipal(
+                  texto: sts == null ? 'Hacer la prueba' : 'Repetir la prueba',
+                  icono: Icons.timer_outlined,
+                  variante: VarianteBoton.suave,
+                  onPressed: () => context.push(Rutas.pruebaSts),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Tarjeta(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    IconoCaja(icono: Icons.architecture_rounded, color: p.primario, fondo: p.primarioSuave),
+                    const SizedBox(width: 14),
                     Expanded(
-                      child: _Articulacion(articulacion: a, ultima: ultimaPorArticulacion[a]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Goniómetro', style: context.textos.titleSmall),
+                          const SizedBox(height: 2),
+                          Text('Mide el rango de movimiento de una articulación', style: context.textos.bodySmall),
+                        ],
+                      ),
                     ),
                   ],
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    for (final a in Articulacion.values) ...[
+                      if (a != Articulacion.values.first) const SizedBox(width: 8),
+                      Expanded(
+                        child: _Articulacion(articulacion: a, ultima: ultimaPorArticulacion[a]),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 24),
-        EncabezadoSeccion(titulo: 'Historial', accion: todas.isEmpty ? null : '${todas.length}', onAccion: null),
-        if (todas.isEmpty)
-          Text('Tus pruebas aparecerán aquí para que puedas comparar con el tiempo.', style: context.textos.bodySmall)
-        else
-          for (final e in todas) ...[ItemEvaluacion(evaluacion: e), const SizedBox(height: 8)],
-      ],
+          const SizedBox(height: 24),
+          EncabezadoSeccion(titulo: 'Historial', accion: todas.isEmpty ? null : '${todas.length}', onAccion: null),
+          if (todas.isEmpty)
+            Text('Tus pruebas aparecerán aquí para que puedas comparar con el tiempo.', style: context.textos.bodySmall)
+          else
+            for (final e in todas) ...[ItemEvaluacion(evaluacion: e), const SizedBox(height: 8)],
+        ]),
+      ),
     );
   }
 }

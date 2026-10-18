@@ -7,6 +7,7 @@ import '../../core/tema/tema.dart';
 import '../../core/utils/presentacion.dart';
 import '../../core/widgets/estadistica.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
+import '../../core/widgets/movimiento.dart';
 import '../../core/widgets/tarjeta.dart';
 import '../../estado/proveedores.dart';
 import '../../motor/especificacion.dart';
@@ -124,7 +125,11 @@ class _CatalogoEjerciciosState extends ConsumerState<CatalogoEjercicios> with Au
                 crossAxisSpacing: 12,
                 childAspectRatio: 0.74,
               ),
-              itemBuilder: (context, i) => _TarjetaEjercicio(ejercicio: visibles[i]),
+              itemBuilder: (context, i) => Aparecer(
+                key: ValueKey(visibles[i].id),
+                retraso: Duration(milliseconds: 60 * (i % 6)),
+                child: _TarjetaEjercicio(ejercicio: visibles[i]),
+              ),
             ),
           ),
       ],

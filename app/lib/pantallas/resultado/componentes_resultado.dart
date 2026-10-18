@@ -8,6 +8,7 @@ import '../../core/widgets/insignia_estado.dart';
 import '../../core/widgets/tarjeta.dart';
 import '../../modelos/resultado_analisis.dart';
 import '../../motor/especificacion.dart';
+import '../../core/widgets/movimiento.dart';
 
 /// Gráfico de la señal principal (p. ej. ángulo de rodilla) con las
 /// repeticiones sombreadas y la línea objetivo.
@@ -38,108 +39,110 @@ class GraficoSenal extends StatelessWidget {
 
     return SizedBox(
       height: 210,
-      child: LineChart(
-        LineChartData(
-          minY: (minY - margen).floorToDouble(),
-          maxY: (maxY + margen).ceilToDouble(),
-          minX: 0,
-          maxX: maxX <= 0 ? 1 : maxX,
-          clipData: const FlClipData.all(),
-          gridData: FlGridData(
-            drawVerticalLine: false,
-            getDrawingHorizontalLine: (_) => FlLine(color: p.borde, strokeWidth: 1, dashArray: const [4, 4]),
-          ),
-          borderData: FlBorderData(show: false),
-          rangeAnnotations: RangeAnnotations(
-            verticalRangeAnnotations: [
-              for (final r in repeticiones)
-                VerticalRangeAnnotation(
-                  x1: (r.inicioMs - t0) / 1000,
-                  x2: (r.finMs - t0) / 1000,
-                  color: p.primario.withValues(alpha: 0.07),
-                ),
-            ],
-          ),
-          extraLinesData: ExtraLinesData(
-            horizontalLines: [
-              if (objetivo != null)
-                HorizontalLine(
-                  y: objetivo!,
-                  color: p.exito,
-                  strokeWidth: 1.6,
-                  dashArray: const [6, 4],
-                  label: HorizontalLineLabel(
-                    show: true,
-                    alignment: Alignment.topRight,
-                    style: context.textos.labelSmall?.copyWith(color: p.exito),
-                    labelResolver: (l) => 'Objetivo ${l.y.round()}${serie.unidad}',
-                  ),
-                ),
-            ],
-          ),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(),
-            rightTitles: const AxisTitles(),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 38,
-                interval: 20,
-                minIncluded: false,
-                maxIncluded: false,
-                getTitlesWidget: (v, meta) => SideTitleWidget(
-                  meta: meta,
-                  child: Text(
-                    '${v.round()}${serie.unidad}',
-                    style: context.textos.labelSmall?.copyWith(color: p.textoTerciario),
-                  ),
-                ),
-              ),
+      child: Revelar(
+        child: LineChart(
+          LineChartData(
+            minY: (minY - margen).floorToDouble(),
+            maxY: (maxY + margen).ceilToDouble(),
+            minX: 0,
+            maxX: maxX <= 0 ? 1 : maxX,
+            clipData: const FlClipData.all(),
+            gridData: FlGridData(
+              drawVerticalLine: false,
+              getDrawingHorizontalLine: (_) => FlLine(color: p.borde, strokeWidth: 1, dashArray: const [4, 4]),
             ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 24,
-                interval: maxX > 40 ? 10 : 5,
-                getTitlesWidget: (v, meta) => SideTitleWidget(
-                  meta: meta,
-                  child: Text('${v.round()} s', style: context.textos.labelSmall?.copyWith(color: p.textoTerciario)),
-                ),
-              ),
-            ),
-          ),
-          lineTouchData: LineTouchData(
-            touchTooltipData: LineTouchTooltipData(
-              getTooltipColor: (_) => p.texto,
-              tooltipBorderRadius: BorderRadius.circular(10),
-              getTooltipItems: (spots) => [
-                for (final s in spots)
-                  LineTooltipItem(
-                    '${s.y.round()}${serie.unidad} · ${Formato.numero(s.x)} s',
-                    context.textos.labelMedium!.copyWith(color: p.superficie),
+            borderData: FlBorderData(show: false),
+            rangeAnnotations: RangeAnnotations(
+              verticalRangeAnnotations: [
+                for (final r in repeticiones)
+                  VerticalRangeAnnotation(
+                    x1: (r.inicioMs - t0) / 1000,
+                    x2: (r.finMs - t0) / 1000,
+                    color: p.primario.withValues(alpha: 0.07),
                   ),
               ],
             ),
-          ),
-          lineBarsData: [
-            LineChartBarData(
-              spots: puntos,
-              isCurved: true,
-              curveSmoothness: 0.2,
-              preventCurveOverShooting: true,
-              color: p.primario,
-              barWidth: 3,
-              dotData: const FlDotData(show: false),
-              belowBarData: BarAreaData(
-                show: true,
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [p.primario.withValues(alpha: 0.22), p.primario.withValues(alpha: 0.0)],
+            extraLinesData: ExtraLinesData(
+              horizontalLines: [
+                if (objetivo != null)
+                  HorizontalLine(
+                    y: objetivo!,
+                    color: p.exito,
+                    strokeWidth: 1.6,
+                    dashArray: const [6, 4],
+                    label: HorizontalLineLabel(
+                      show: true,
+                      alignment: Alignment.topRight,
+                      style: context.textos.labelSmall?.copyWith(color: p.exito),
+                      labelResolver: (l) => 'Objetivo ${l.y.round()}${serie.unidad}',
+                    ),
+                  ),
+              ],
+            ),
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(),
+              rightTitles: const AxisTitles(),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 38,
+                  interval: 20,
+                  minIncluded: false,
+                  maxIncluded: false,
+                  getTitlesWidget: (v, meta) => SideTitleWidget(
+                    meta: meta,
+                    child: Text(
+                      '${v.round()}${serie.unidad}',
+                      style: context.textos.labelSmall?.copyWith(color: p.textoTerciario),
+                    ),
+                  ),
+                ),
+              ),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 24,
+                  interval: maxX > 40 ? 10 : 5,
+                  getTitlesWidget: (v, meta) => SideTitleWidget(
+                    meta: meta,
+                    child: Text('${v.round()} s', style: context.textos.labelSmall?.copyWith(color: p.textoTerciario)),
+                  ),
                 ),
               ),
             ),
-          ],
+            lineTouchData: LineTouchData(
+              touchTooltipData: LineTouchTooltipData(
+                getTooltipColor: (_) => p.texto,
+                tooltipBorderRadius: BorderRadius.circular(10),
+                getTooltipItems: (spots) => [
+                  for (final s in spots)
+                    LineTooltipItem(
+                      '${s.y.round()}${serie.unidad} · ${Formato.numero(s.x)} s',
+                      context.textos.labelMedium!.copyWith(color: p.superficie),
+                    ),
+                ],
+              ),
+            ),
+            lineBarsData: [
+              LineChartBarData(
+                spots: puntos,
+                isCurved: true,
+                curveSmoothness: 0.2,
+                preventCurveOverShooting: true,
+                color: p.primario,
+                barWidth: 3,
+                dotData: const FlDotData(show: false),
+                belowBarData: BarAreaData(
+                  show: true,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [p.primario.withValues(alpha: 0.22), p.primario.withValues(alpha: 0.0)],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

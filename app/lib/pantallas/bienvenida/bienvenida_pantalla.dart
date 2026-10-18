@@ -32,12 +32,7 @@ class _BienvenidaPantallaState extends ConsumerState<BienvenidaPantalla> {
     _Pagina(
       'Tu movimiento,\nanalizado con IA',
       'La cámara de tu teléfono detecta 33 puntos de tu cuerpo y evalúa la técnica de cada repetición.',
-      (_) => const IlustracionEjercicio(
-        ejercicioId: 'sentadilla',
-        animada: true,
-        conFondo: false,
-        color: AppColores.blanco,
-      ),
+      (_) => const IlustracionEjercicio(ejercicioId: 'sentadilla', animada: true, conFondo: false),
     ),
     _Pagina(
       'Correcciones\nen tiempo real',
@@ -45,12 +40,7 @@ class _BienvenidaPantallaState extends ConsumerState<BienvenidaPantalla> {
       (context) => Stack(
         alignment: Alignment.center,
         children: [
-          const IlustracionEjercicio(
-            ejercicioId: 'elevacion_lateral',
-            animada: true,
-            conFondo: false,
-            color: AppColores.blanco,
-          ),
+          const IlustracionEjercicio(ejercicioId: 'elevacion_lateral', animada: true, conFondo: false),
           Positioned(
             top: 12,
             right: 8,
@@ -145,7 +135,7 @@ class _BienvenidaPantallaState extends ConsumerState<BienvenidaPantalla> {
                         onPageChanged: (i) => setState(() => _actual = i),
                         itemBuilder: (context, i) => Padding(
                           padding: const EdgeInsets.fromLTRB(48, 12, 48, 28),
-                          child: _contenido[i].ilustracion(context),
+                          child: HaloClaro(child: _contenido[i].ilustracion(context)),
                         ),
                       ),
                     ),

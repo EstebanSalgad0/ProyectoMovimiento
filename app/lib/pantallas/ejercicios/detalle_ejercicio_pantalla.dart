@@ -53,7 +53,7 @@ class DetalleEjercicioPantalla extends ConsumerWidget {
                 tag: 'ilustracion-${e.id}',
                 child: Padding(
                   padding: EdgeInsets.zero,
-                  child: IlustracionEjercicio(ejercicioId: e.id, animada: true),
+                  child: IlustracionEjercicio(ejercicioId: e.id, animada: true, controles: true, fases: e.fases),
                 ),
               ),
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../tema/colores.dart';
 import '../tema/tipografia.dart';
+import 'movimiento.dart';
 import 'tarjeta.dart';
 
 /// Indicador numérico compacto (KPI).
@@ -35,7 +36,7 @@ class TileEstadistica extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(valor, style: AppTipo.numero(24, p.texto)),
+            child: NumeroAnimado(valor, estilo: AppTipo.numero(24, p.texto)),
           ),
           const SizedBox(height: 4),
           Text(etiqueta, style: context.textos.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),

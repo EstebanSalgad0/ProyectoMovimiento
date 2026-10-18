@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../tema/colores.dart';
 import '../tema/tema.dart';
+import 'movimiento.dart';
 
 /// Superficie base de la app: fondo, borde suave y esquinas redondeadas.
 class Tarjeta extends StatelessWidget {
@@ -28,7 +29,7 @@ class Tarjeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.paleta;
     final forma = BorderRadius.circular(radio);
-    return Material(
+    final tarjeta = Material(
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
@@ -44,6 +45,7 @@ class Tarjeta extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? tarjeta : Presionable(child: tarjeta);
   }
 }
 

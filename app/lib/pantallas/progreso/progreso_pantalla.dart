@@ -17,6 +17,7 @@ import '../../modelos/logros.dart';
 import '../../modelos/resultado_analisis.dart';
 import '../../modelos/sesion.dart';
 import '../../rutas.dart';
+import '../../core/widgets/movimiento.dart';
 
 class ProgresoPantalla extends ConsumerStatefulWidget {
   const ProgresoPantalla({super.key});
@@ -47,150 +48,155 @@ class _ProgresoPantallaState extends ConsumerState<ProgresoPantalla> {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: () => ref.refresh(historialProvider.future),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text('Progreso', style: context.textos.headlineMedium)),
-                  IconButton(
-                    tooltip: 'Logros',
-                    onPressed: () => context.push(Rutas.logros),
-                    icon: const Icon(Icons.emoji_events_outlined),
-                  ),
-                  IconButton(
-                    tooltip: 'Compartir reporte',
-                    onPressed: () => context.push(Rutas.datos),
-                    icon: const Icon(Icons.ios_share_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Tu evolución y las correcciones más frecuentes.',
-                style: context.textos.bodyMedium?.copyWith(color: p.textoSecundario),
-              ),
-              const SizedBox(height: 16),
-              if (historial.isLoading && todas.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(40),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (todas.isEmpty)
-                EstadoVacio(
-                  icono: Icons.insights_rounded,
-                  titulo: 'Sin datos todavía',
-                  mensaje: 'Cuando completes tus primeras sesiones verás aquí tu evolución.',
-                  accion: FilledButton(onPressed: () => context.go(Rutas.entrenar), child: const Text('Ir a entrenar')),
-                )
-              else ...[
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: const Text('Todos'),
-                          selected: filtro == null,
-                          showCheckmark: false,
-                          onSelected: (_) => setState(() => _ejercicio = null),
-                        ),
-                      ),
-                      for (final e in spec.ejercicios.where((e) => idsConSesiones.contains(e.id)))
+          child: ZonaAparicion(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+              children: escalonar([
+                Row(
+                  children: [
+                    Expanded(child: Text('Progreso', style: context.textos.headlineMedium)),
+                    IconButton(
+                      tooltip: 'Logros',
+                      onPressed: () => context.push(Rutas.logros),
+                      icon: const Icon(Icons.emoji_events_outlined),
+                    ),
+                    IconButton(
+                      tooltip: 'Compartir reporte',
+                      onPressed: () => context.push(Rutas.datos),
+                      icon: const Icon(Icons.ios_share_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Tu evolución y las correcciones más frecuentes.',
+                  style: context.textos.bodyMedium?.copyWith(color: p.textoSecundario),
+                ),
+                const SizedBox(height: 16),
+                if (historial.isLoading && todas.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (todas.isEmpty)
+                  EstadoVacio(
+                    icono: Icons.insights_rounded,
+                    titulo: 'Sin datos todavía',
+                    mensaje: 'Cuando completes tus primeras sesiones verás aquí tu evolución.',
+                    accion: FilledButton(
+                      onPressed: () => context.go(Rutas.entrenar),
+                      child: const Text('Ir a entrenar'),
+                    ),
+                  )
+                else ...[
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
-                            label: Text(e.nombre),
-                            selected: filtro == e.id,
+                            label: const Text('Todos'),
+                            selected: filtro == null,
                             showCheckmark: false,
-                            onSelected: (_) => setState(() => _ejercicio = e.id),
+                            onSelected: (_) => setState(() => _ejercicio = null),
                           ),
                         ),
+                        for (final e in spec.ejercicios.where((e) => idsConSesiones.contains(e.id)))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(e.nombre),
+                              selected: filtro == e.id,
+                              showCheckmark: false,
+                              onSelected: (_) => setState(() => _ejercicio = e.id),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TileEstadistica(
+                          icono: Icons.event_available_rounded,
+                          valor: '${resumen.sesiones}',
+                          etiqueta: 'Sesiones',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TileEstadistica(
+                          icono: Icons.speed_rounded,
+                          valor: resumen.promedio == null ? '—' : Formato.numero(resumen.promedio!, 0),
+                          etiqueta: 'Puntaje promedio',
+                          color: p.acento,
+                          fondo: p.acentoSuave,
+                        ),
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TileEstadistica(
-                        icono: Icons.event_available_rounded,
-                        valor: '${resumen.sesiones}',
-                        etiqueta: 'Sesiones',
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TileEstadistica(
+                          icono: Icons.emoji_events_outlined,
+                          valor: resumen.mejor == null ? '—' : '${resumen.mejor}',
+                          etiqueta: 'Mejor puntaje',
+                          color: p.advertencia,
+                          fondo: p.advertenciaSuave,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TileEstadistica(
-                        icono: Icons.speed_rounded,
-                        valor: resumen.promedio == null ? '—' : Formato.numero(resumen.promedio!, 0),
-                        etiqueta: 'Puntaje promedio',
-                        color: p.acento,
-                        fondo: p.acentoSuave,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TileEstadistica(
+                          icono: Icons.repeat_rounded,
+                          valor: '${resumen.repeticiones}',
+                          etiqueta: 'Repeticiones',
+                          color: p.info,
+                          fondo: p.infoSuave,
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const EncabezadoSeccion(titulo: 'Tus últimas 12 semanas'),
+                  _CalendarioActividad(fechas: fechas),
+                  const SizedBox(height: 24),
+                  if (sesiones.length >= 2) ...[
+                    const EncabezadoSeccion(titulo: 'Evolución del puntaje'),
+                    Tarjeta(
+                      padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
+                      child: _GraficoEvolucion(sesiones: sesiones),
                     ),
+                    const SizedBox(height: 24),
                   ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TileEstadistica(
-                        icono: Icons.emoji_events_outlined,
-                        valor: resumen.mejor == null ? '—' : '${resumen.mejor}',
-                        etiqueta: 'Mejor puntaje',
-                        color: p.advertencia,
-                        fondo: p.advertenciaSuave,
-                      ),
+                  if (conSensaciones.length >= 2) ...[
+                    const EncabezadoSeccion(titulo: 'Esfuerzo y dolor'),
+                    Tarjeta(
+                      padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
+                      child: _GraficoSensaciones(sesiones: conSensaciones),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TileEstadistica(
-                        icono: Icons.repeat_rounded,
-                        valor: '${resumen.repeticiones}',
-                        etiqueta: 'Repeticiones',
-                        color: p.info,
-                        fondo: p.infoSuave,
-                      ),
-                    ),
+                    const SizedBox(height: 24),
                   ],
-                ),
-                const SizedBox(height: 24),
-                const EncabezadoSeccion(titulo: 'Tus últimas 12 semanas'),
-                _CalendarioActividad(fechas: fechas),
-                const SizedBox(height: 24),
-                if (sesiones.length >= 2) ...[
-                  const EncabezadoSeccion(titulo: 'Evolución del puntaje'),
-                  Tarjeta(
-                    padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
-                    child: _GraficoEvolucion(sesiones: sesiones),
-                  ),
-                  const SizedBox(height: 24),
+                  _CorreccionesFrecuentes(sesiones: sesiones),
+                  if (evaluaciones.isNotEmpty) ...[
+                    EncabezadoSeccion(
+                      titulo: 'Evaluaciones',
+                      accion: 'Ver todas',
+                      onAccion: () => context.go(Rutas.entrenarEn('evaluaciones')),
+                    ),
+                    _ResumenEvaluaciones(evaluaciones: evaluaciones),
+                    const SizedBox(height: 24),
+                  ],
+                  EncabezadoSeccion(titulo: 'Historial', accion: 'Desliza para borrar', onAccion: null),
+                  ..._historialAgrupado(context, sesiones),
                 ],
-                if (conSensaciones.length >= 2) ...[
-                  const EncabezadoSeccion(titulo: 'Esfuerzo y dolor'),
-                  Tarjeta(
-                    padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
-                    child: _GraficoSensaciones(sesiones: conSensaciones),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-                _CorreccionesFrecuentes(sesiones: sesiones),
-                if (evaluaciones.isNotEmpty) ...[
-                  EncabezadoSeccion(
-                    titulo: 'Evaluaciones',
-                    accion: 'Ver todas',
-                    onAccion: () => context.go(Rutas.entrenarEn('evaluaciones')),
-                  ),
-                  _ResumenEvaluaciones(evaluaciones: evaluaciones),
-                  const SizedBox(height: 24),
-                ],
-                EncabezadoSeccion(titulo: 'Historial', accion: 'Desliza para borrar', onAccion: null),
-                ..._historialAgrupado(context, sesiones),
-              ],
-            ],
+              ]),
+            ),
           ),
         ),
       ),
@@ -274,72 +280,74 @@ class _GraficoEvolucion extends StatelessWidget {
     final orden = sesiones.take(20).toList().reversed.toList();
     return SizedBox(
       height: 190,
-      child: LineChart(
-        LineChartData(
-          minY: 0,
-          maxY: 100,
-          minX: 0,
-          maxX: (orden.length - 1).toDouble(),
-          gridData: FlGridData(
-            drawVerticalLine: false,
-            horizontalInterval: 25,
-            getDrawingHorizontalLine: (_) => FlLine(color: p.borde, strokeWidth: 1, dashArray: const [4, 4]),
-          ),
-          borderData: FlBorderData(show: false),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(),
-            rightTitles: const AxisTitles(),
-            bottomTitles: const AxisTitles(),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 32,
-                interval: 25,
-                getTitlesWidget: (v, meta) => SideTitleWidget(
-                  meta: meta,
-                  child: Text('${v.round()}', style: context.textos.labelSmall?.copyWith(color: p.textoTerciario)),
-                ),
-              ),
+      child: Revelar(
+        child: LineChart(
+          LineChartData(
+            minY: 0,
+            maxY: 100,
+            minX: 0,
+            maxX: (orden.length - 1).toDouble(),
+            gridData: FlGridData(
+              drawVerticalLine: false,
+              horizontalInterval: 25,
+              getDrawingHorizontalLine: (_) => FlLine(color: p.borde, strokeWidth: 1, dashArray: const [4, 4]),
             ),
-          ),
-          lineTouchData: LineTouchData(
-            touchTooltipData: LineTouchTooltipData(
-              getTooltipColor: (_) => p.texto,
-              tooltipBorderRadius: BorderRadius.circular(10),
-              getTooltipItems: (spots) => [
-                for (final s in spots)
-                  LineTooltipItem(
-                    '${s.y.round()} pts\n${Formato.fechaRelativa(orden[s.x.round()].fecha)}',
-                    context.textos.labelMedium!.copyWith(color: p.superficie),
+            borderData: FlBorderData(show: false),
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(),
+              rightTitles: const AxisTitles(),
+              bottomTitles: const AxisTitles(),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 32,
+                  interval: 25,
+                  getTitlesWidget: (v, meta) => SideTitleWidget(
+                    meta: meta,
+                    child: Text('${v.round()}', style: context.textos.labelSmall?.copyWith(color: p.textoTerciario)),
                   ),
-              ],
+                ),
+              ),
             ),
+            lineTouchData: LineTouchData(
+              touchTooltipData: LineTouchTooltipData(
+                getTooltipColor: (_) => p.texto,
+                tooltipBorderRadius: BorderRadius.circular(10),
+                getTooltipItems: (spots) => [
+                  for (final s in spots)
+                    LineTooltipItem(
+                      '${s.y.round()} pts\n${Formato.fechaRelativa(orden[s.x.round()].fecha)}',
+                      context.textos.labelMedium!.copyWith(color: p.superficie),
+                    ),
+                ],
+              ),
+            ),
+            lineBarsData: [
+              LineChartBarData(
+                spots: [for (var i = 0; i < orden.length; i++) FlSpot(i.toDouble(), orden[i].puntaje.toDouble())],
+                isCurved: true,
+                preventCurveOverShooting: true,
+                color: p.primario,
+                barWidth: 3,
+                dotData: FlDotData(
+                  getDotPainter: (spot, _, _, _) => FlDotCirclePainter(
+                    radius: 4.5,
+                    color: Presentacion.coloresEstado(p, estadoDePuntaje(spot.y.round())).$1,
+                    strokeWidth: 2,
+                    strokeColor: p.superficie,
+                  ),
+                ),
+                belowBarData: BarAreaData(
+                  show: true,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [p.primario.withValues(alpha: 0.2), p.primario.withValues(alpha: 0)],
+                  ),
+                ),
+              ),
+            ],
           ),
-          lineBarsData: [
-            LineChartBarData(
-              spots: [for (var i = 0; i < orden.length; i++) FlSpot(i.toDouble(), orden[i].puntaje.toDouble())],
-              isCurved: true,
-              preventCurveOverShooting: true,
-              color: p.primario,
-              barWidth: 3,
-              dotData: FlDotData(
-                getDotPainter: (spot, _, _, _) => FlDotCirclePainter(
-                  radius: 4.5,
-                  color: Presentacion.coloresEstado(p, estadoDePuntaje(spot.y.round())).$1,
-                  strokeWidth: 2,
-                  strokeColor: p.superficie,
-                ),
-              ),
-              belowBarData: BarAreaData(
-                show: true,
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [p.primario.withValues(alpha: 0.2), p.primario.withValues(alpha: 0)],
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -552,36 +560,41 @@ class _GraficoSensaciones extends StatelessWidget {
       children: [
         SizedBox(
           height: 160,
-          child: LineChart(
-            LineChartData(
-              minY: 0,
-              maxY: 10,
-              minX: 0,
-              maxX: (orden.length - 1).toDouble(),
-              gridData: FlGridData(
-                drawVerticalLine: false,
-                horizontalInterval: 5,
-                getDrawingHorizontalLine: (_) => FlLine(color: p.borde, strokeWidth: 1, dashArray: const [4, 4]),
-              ),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(),
-                rightTitles: const AxisTitles(),
-                bottomTitles: const AxisTitles(),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 28,
-                    interval: 5,
-                    getTitlesWidget: (v, meta) => SideTitleWidget(
-                      meta: meta,
-                      child: Text('${v.round()}', style: context.textos.labelSmall?.copyWith(color: p.textoTerciario)),
+          child: Revelar(
+            child: LineChart(
+              LineChartData(
+                minY: 0,
+                maxY: 10,
+                minX: 0,
+                maxX: (orden.length - 1).toDouble(),
+                gridData: FlGridData(
+                  drawVerticalLine: false,
+                  horizontalInterval: 5,
+                  getDrawingHorizontalLine: (_) => FlLine(color: p.borde, strokeWidth: 1, dashArray: const [4, 4]),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(),
+                  rightTitles: const AxisTitles(),
+                  bottomTitles: const AxisTitles(),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 28,
+                      interval: 5,
+                      getTitlesWidget: (v, meta) => SideTitleWidget(
+                        meta: meta,
+                        child: Text(
+                          '${v.round()}',
+                          style: context.textos.labelSmall?.copyWith(color: p.textoTerciario),
+                        ),
+                      ),
                     ),
                   ),
                 ),
+                lineTouchData: const LineTouchData(enabled: false),
+                lineBarsData: [serie(p.primario, (s) => s.esfuerzo), serie(p.peligro, (s) => s.dolor)],
               ),
-              lineTouchData: const LineTouchData(enabled: false),
-              lineBarsData: [serie(p.primario, (s) => s.esfuerzo), serie(p.peligro, (s) => s.dolor)],
             ),
           ),
         ),

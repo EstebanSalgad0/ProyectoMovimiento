@@ -9,6 +9,7 @@ import '../../core/widgets/tarjeta.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/rutina.dart';
 import '../../rutas.dart';
+import '../../core/widgets/movimiento.dart';
 
 /// Rutinas predefinidas y propias (sección de Entrenar).
 class ListaRutinas extends ConsumerWidget {
@@ -23,49 +24,51 @@ class ListaRutinas extends ConsumerWidget {
     final predefinidas = [...rutinasPredefinidas]
       ..sort((a, b) => (a.id == sugerida ? 0 : 1).compareTo(b.id == sugerida ? 0 : 1));
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
-      children: [
-        Material(
-          color: p.primarioSuave,
-          borderRadius: BorderRadius.circular(Medidas.radioL),
-          child: InkWell(
-            onTap: () => context.push(Rutas.rutinaNueva),
+    return ZonaAparicion(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+        children: escalonar([
+          Material(
+            color: p.primarioSuave,
             borderRadius: BorderRadius.circular(Medidas.radioL),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  IconoCaja(icono: Icons.add_rounded, color: p.sobrePrimario, fondo: p.primario),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Crear rutina', style: context.textos.titleSmall?.copyWith(color: p.primario)),
-                        const SizedBox(height: 2),
-                        Text('Elige ejercicios, series, repeticiones y descansos.', style: context.textos.bodySmall),
-                      ],
+            child: InkWell(
+              onTap: () => context.push(Rutas.rutinaNueva),
+              borderRadius: BorderRadius.circular(Medidas.radioL),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    IconoCaja(icono: Icons.add_rounded, color: p.sobrePrimario, fondo: p.primario),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Crear rutina', style: context.textos.titleSmall?.copyWith(color: p.primario)),
+                          const SizedBox(height: 2),
+                          Text('Elige ejercicios, series, repeticiones y descansos.', style: context.textos.bodySmall),
+                        ],
+                      ),
                     ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: p.primario),
-                ],
+                    Icon(Icons.chevron_right_rounded, color: p.primario),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        if (propias.isNotEmpty) ...[
+          if (propias.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            const EncabezadoSeccion(titulo: 'Mis rutinas'),
+            for (final r in propias) ...[TarjetaRutina(rutina: r), const SizedBox(height: 12)],
+          ],
           const SizedBox(height: 24),
-          const EncabezadoSeccion(titulo: 'Mis rutinas'),
-          for (final r in propias) ...[TarjetaRutina(rutina: r), const SizedBox(height: 12)],
-        ],
-        const SizedBox(height: 24),
-        const EncabezadoSeccion(titulo: 'Recomendadas'),
-        for (final r in predefinidas) ...[
-          TarjetaRutina(rutina: r, sugerida: r.id == sugerida),
-          const SizedBox(height: 12),
-        ],
-      ],
+          const EncabezadoSeccion(titulo: 'Recomendadas'),
+          for (final r in predefinidas) ...[
+            TarjetaRutina(rutina: r, sugerida: r.id == sugerida),
+            const SizedBox(height: 12),
+          ],
+        ]),
+      ),
     );
   }
 }

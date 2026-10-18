@@ -12,6 +12,9 @@ abstract class HistorialServicio {
 
   /// Crea o reemplaza (por id) una sesión.
   Future<void> guardar(Sesion sesion);
+
+  /// Guarda varias sesiones de una vez (p. ej. los datos de demostración).
+  Future<void> guardarVarias(String usuario, List<Sesion> sesiones);
   Future<void> eliminar(String usuario, String id);
   Future<void> borrarTodo(String usuario);
 }
@@ -68,6 +71,13 @@ class HistorialArchivo implements HistorialServicio {
   }
 
   @override
+  Future<void> guardarVarias(String usuario, List<Sesion> sesiones) async {
+    final ids = {for (final s in sesiones) s.id};
+    final actuales = await obtener(usuario);
+    await _escribir(usuario, [...sesiones, ...actuales.where((s) => !ids.contains(s.id))]);
+  }
+
+  @override
   Future<void> eliminar(String usuario, String id) async {
     final actuales = await obtener(usuario);
     await _escribir(usuario, actuales.where((s) => s.id != id).toList());
@@ -99,6 +109,13 @@ class HistorialMemoria implements HistorialServicio {
     final lista = _datos.putIfAbsent(sesion.usuario, () => []);
     lista.removeWhere((s) => s.id == sesion.id);
     lista.add(sesion);
+  }
+
+  @override
+  Future<void> guardarVarias(String usuario, List<Sesion> sesiones) async {
+    for (final s in sesiones) {
+      await guardar(s);
+    }
   }
 
   @override

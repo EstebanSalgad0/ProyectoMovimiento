@@ -10,6 +10,7 @@ import 'historial_servicio.dart';
 abstract class EvaluacionesServicio {
   Future<List<EvaluacionFuncional>> obtener(String usuario);
   Future<void> guardar(EvaluacionFuncional evaluacion);
+  Future<void> guardarVarias(String usuario, List<EvaluacionFuncional> evaluaciones);
   Future<void> eliminar(String usuario, String id);
   Future<void> borrarTodo(String usuario);
 }
@@ -55,6 +56,13 @@ class EvaluacionesArchivo implements EvaluacionesServicio {
   }
 
   @override
+  Future<void> guardarVarias(String usuario, List<EvaluacionFuncional> evaluaciones) async {
+    final ids = {for (final e in evaluaciones) e.id};
+    final actuales = await obtener(usuario);
+    await _escribir(usuario, [...evaluaciones, ...actuales.where((e) => !ids.contains(e.id))]);
+  }
+
+  @override
   Future<void> eliminar(String usuario, String id) async {
     final actuales = await obtener(usuario);
     await _escribir(usuario, actuales.where((e) => e.id != id).toList());
@@ -85,6 +93,13 @@ class EvaluacionesMemoria implements EvaluacionesServicio {
     final l = _datos.putIfAbsent(evaluacion.usuario, () => []);
     l.removeWhere((e) => e.id == evaluacion.id);
     l.add(evaluacion);
+  }
+
+  @override
+  Future<void> guardarVarias(String usuario, List<EvaluacionFuncional> evaluaciones) async {
+    for (final e in evaluaciones) {
+      await guardar(e);
+    }
   }
 
   @override

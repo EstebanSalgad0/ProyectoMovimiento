@@ -5,11 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../core/config/app_config.dart';
 import '../../core/tema/colores.dart';
 import '../../core/tema/tema.dart';
+import '../../core/widgets/avatar.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/logo.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../demo/datos_demo.dart';
 import '../../estado/proveedores.dart';
+import '../../servicios/auth_servicio.dart';
 import '../../rutas.dart';
 
 class LoginPantalla extends ConsumerStatefulWidget {
@@ -25,6 +28,7 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
   final _contrasenaCtrl = TextEditingController();
   bool _verContrasena = false;
   bool _cargando = false;
+  bool _preparandoDemo = false;
   String? _error;
 
   @override
@@ -37,8 +41,10 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
   Future<void> _ingresar() async {
     FocusScope.of(context).unfocus();
     if (!_formulario.currentState!.validate()) return;
+    final usuario = AuthLocal.normalizar(_usuarioCtrl.text);
     setState(() {
       _cargando = true;
+      _preparandoDemo = ref.read(sembradorDemoProvider).pendiente(usuario);
       _error = null;
     });
     try {
@@ -47,14 +53,20 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _cargando = false);
+      if (mounted) {
+        setState(() {
+          _cargando = false;
+          _preparandoDemo = false;
+        });
+      }
     }
   }
 
-  void _usarDemo() {
-    _usuarioCtrl.text = 'usuario.prueba';
-    _contrasenaCtrl.text = '1234';
-    setState(() => _error = null);
+  void _entrarComo(CuentaDemo cuenta) {
+    if (_cargando) return;
+    _usuarioCtrl.text = cuenta.usuario;
+    _contrasenaCtrl.text = contrasenaDemo;
+    _ingresar();
   }
 
   @override
@@ -104,13 +116,10 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
                         ),
                       ),
                       const SizedBox(
-                        width: 120,
-                        height: 140,
-                        child: IlustracionEjercicio(
-                          ejercicioId: 'zancada',
-                          animada: true,
-                          conFondo: false,
-                          color: AppColores.blanco,
+                        width: 130,
+                        height: 150,
+                        child: HaloClaro(
+                          child: IlustracionEjercicio(ejercicioId: 'zancada', animada: true, conFondo: false),
                         ),
                       ),
                     ],
@@ -188,6 +197,19 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
                                       ),
                               ),
                               BotonPrincipal(texto: 'Ingresar', cargando: _cargando, onPressed: _ingresar),
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 200),
+                                child: _preparandoDemo
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(top: 10),
+                                        child: Text(
+                                          'Preparando los datos de demostración…',
+                                          textAlign: TextAlign.center,
+                                          style: context.textos.bodySmall?.copyWith(color: p.primario),
+                                        ),
+                                      )
+                                    : const SizedBox(width: double.infinity),
+                              ),
                               const SizedBox(height: 6),
                               Center(
                                 child: TextButton(
@@ -207,24 +229,7 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Tarjeta(
-                      color: p.primarioSuave,
-                      colorBorde: p.primarioSuave,
-                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                      child: Row(
-                        children: [
-                          Icon(Icons.science_outlined, color: p.primario),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Modo demo: usuario.prueba · 1234',
-                              style: context.textos.bodySmall?.copyWith(color: p.primario),
-                            ),
-                          ),
-                          TextButton(onPressed: _usarDemo, child: const Text('Usar')),
-                        ],
-                      ),
-                    ),
+                    _CuentasDemo(onElegir: _entrarComo),
                     const SizedBox(height: 18),
                     Wrap(
                       alignment: WrapAlignment.center,
@@ -240,6 +245,84 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Acceso directo a las cuentas de demostración (datos ficticios).
+class _CuentasDemo extends StatelessWidget {
+  final void Function(CuentaDemo) onElegir;
+  const _CuentasDemo({required this.onElegir});
+
+  static const _colores = {'maria.demo': 3, 'carlos.demo': 1};
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.paleta;
+    return Tarjeta(
+      padding: const EdgeInsets.fromLTRB(18, 16, 10, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: p.primarioSuave, borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.science_outlined, color: p.primario, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Cuentas de demostración', style: context.textos.titleSmall),
+                    Text('Historial ficticio · clave $contrasenaDemo', style: context.textos.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final c in cuentasDemo)
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => onElegir(c),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        gradient: gradienteAvatar(_colores[c.usuario] ?? 0),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        c.nombre.split(' ').take(2).map((x) => x[0]).join(),
+                        style: const TextStyle(color: AppColores.blanco, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.nombre, style: context.textos.titleSmall),
+                          Text(c.resumen, style: context.textos.bodySmall),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.arrow_forward_rounded, color: p.primario, size: 20),
+                    const SizedBox(width: 6),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

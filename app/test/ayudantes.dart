@@ -42,6 +42,7 @@ Future<ProviderContainer> montarApp(
   List<Sesion> sesiones = const [],
   List<EvaluacionFuncional> evaluaciones = const [],
   AdjuntosMemoria? adjuntos,
+  bool datosDemo = false,
 }) async {
   SharedPreferences.setMockInitialValues(preferencias);
   final prefs = await SharedPreferences.getInstance();
@@ -53,6 +54,8 @@ Future<ProviderContainer> montarApp(
       historialServicioProvider.overrideWithValue(HistorialMemoria(sesiones)),
       evaluacionesServicioProvider.overrideWithValue(EvaluacionesMemoria(evaluaciones)),
       adjuntosServicioProvider.overrideWithValue(adjuntos ?? AdjuntosMemoria()),
+      datosDemoActivosProvider.overrideWithValue(datosDemo),
+      sembradorDemoProvider.overrideWith((ref) => SembradorDemo(ref, enOtroIsolate: false)),
     ],
   );
   addTearDown(contenedor.dispose);

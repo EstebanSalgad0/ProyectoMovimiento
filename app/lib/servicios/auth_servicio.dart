@@ -92,6 +92,9 @@ class AuthLocal implements RepositorioAuth {
 
     sembrar('usuario.prueba', 'Usuario Prueba', RolUsuario.paciente);
     sembrar('admin', 'Administrador', RolUsuario.profesional);
+    // Cuentas de demostración (su historial se genera al entrar: ver demo/datos_demo.dart).
+    sembrar('maria.demo', 'María González', RolUsuario.paciente);
+    sembrar('carlos.demo', 'Carlos Muñoz', RolUsuario.paciente);
     if (cambio) _guardarUsuarios(usuarios);
   }
 

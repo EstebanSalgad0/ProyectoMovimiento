@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medicina_app/estado/proveedores.dart';
 import 'package:medicina_app/core/widgets/item_sesion.dart';
 import 'package:medicina_app/rutas.dart';
 
@@ -23,14 +24,25 @@ void main() {
 
   testWidgets('login con credenciales de demo lleva al inicio', (tester) async {
     await montarApp(tester, preferencias: {'ajustes.bienvenida_vista': true});
-    await tester.tap(find.text('Usar'));
-    await avanzar(tester, 2);
-    await tester.tap(find.text('Ingresar'));
+    await tester.ensureVisible(find.text('Usuario Prueba'));
+    await tester.tap(find.text('Usuario Prueba'));
     await avanzar(tester);
 
     expect(find.text('Usuario'), findsOneWidget); // primer nombre de "Usuario Prueba"
     await tester.scrollUntilVisible(find.text('Aún no tienes sesiones'), 300, scrollable: _listaPrincipal);
     expect(find.text('Aún no tienes sesiones'), findsOneWidget);
+  });
+
+  testWidgets('cuenta demo: entra con su historial y perfil completos', (tester) async {
+    final c = await montarApp(tester, preferencias: {'ajustes.bienvenida_vista': true}, datosDemo: true);
+    await tester.ensureVisible(find.text('María González'));
+    await tester.tap(find.text('María González'));
+    await avanzar(tester);
+    expect(c.read(authProvider)?.perfilCompleto, isTrue);
+    expect(find.text('María'), findsOneWidget);
+    expect(c.read(historialProvider).value, isNotEmpty);
+    expect(c.read(rutinasPropiasProvider).map((r) => r.nombre), contains('Rodilla post operatoria'));
+    expect(find.text('Completa tu perfil'), findsNothing);
   });
 
   testWidgets('login con contraseña incorrecta muestra error', (tester) async {
@@ -44,6 +56,7 @@ void main() {
 
   testWidgets('registro crea la cuenta e inicia sesión', (tester) async {
     await montarApp(tester, preferencias: {'ajustes.bienvenida_vista': true});
+    await tester.ensureVisible(find.text('Crear cuenta'));
     await tester.tap(find.text('Crear cuenta'));
     await avanzar(tester);
 

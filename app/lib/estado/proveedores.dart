@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/app_config.dart';
+import '../demo/datos_demo.dart';
 import '../modelos/esqueleto.dart';
 import '../modelos/evaluacion.dart';
 import '../modelos/logros.dart';
@@ -31,6 +32,71 @@ final evaluacionesServicioProvider = Provider<EvaluacionesServicio>((ref) => Eva
 final adjuntosServicioProvider = Provider<AdjuntosServicio>((ref) => AdjuntosArchivo());
 final repositorioAuthProvider = Provider<RepositorioAuth>((ref) => AuthLocal(ref.watch(preferenciasProvider)));
 final vozProvider = Provider<VozServicio>((ref) => VozServicio());
+
+/// Si las cuentas de demostración generan su historial al entrar (en las
+/// pruebas se desactiva para trabajar con datos controlados).
+final datosDemoActivosProvider = Provider<bool>((ref) => true);
+
+/// Genera una sola vez los datos de las cuentas demo y completa su perfil.
+class SembradorDemo {
+  final Ref ref;
+
+  /// Analizar las series en otro isolate (en las pruebas de widgets, no).
+  final bool enOtroIsolate;
+  final Map<String, Future<void>> _enCurso = {};
+
+  SembradorDemo(this.ref, {this.enOtroIsolate = true});
+
+  bool pendiente(String usuario) =>
+      ref.read(datosDemoActivosProvider) && demoPendiente(ref.read(preferenciasProvider), usuario);
+
+  Future<void> asegurar(String usuario) {
+    if (!pendiente(usuario)) return Future.value();
+    // El cierre no debe devolver el Future guardado: whenComplete lo esperaría
+    // y quedaría esperándose a sí mismo.
+    return _enCurso.putIfAbsent(
+      usuario,
+      () => _sembrar(usuario).whenComplete(() {
+        _enCurso.remove(usuario);
+      }),
+    );
+  }
+
+  /// Borra los datos de la cuenta demo y los vuelve a generar.
+  Future<void> restablecer(String usuario) async {
+    if (!esCuentaDemo(usuario)) return;
+    await ref.read(preferenciasProvider).remove(claveSembrado(usuario));
+    await _sembrar(usuario);
+    ref.invalidate(historialProvider);
+    ref.invalidate(evaluacionesProvider);
+  }
+
+  Future<void> _sembrar(String usuario) async {
+    try {
+      await sembrarDatosDemo(
+        usuario: usuario,
+        spec: ref.read(especificacionProvider),
+        prefs: ref.read(preferenciasProvider),
+        historial: ref.read(historialServicioProvider),
+        evaluaciones: ref.read(evaluacionesServicioProvider),
+        adjuntos: ref.read(adjuntosServicioProvider),
+        enOtroIsolate: enOtroIsolate,
+      );
+      final repo = ref.read(repositorioAuthProvider);
+      final actual = repo.sesionActual();
+      if (actual != null && actual.usuario == usuario) {
+        await repo.actualizarPerfil(perfilDemo(actual));
+        ref.read(authProvider.notifier).refrescar();
+      }
+      ref.invalidate(rutinasPropiasProvider);
+      ref.invalidate(objetivosProvider);
+    } catch (e) {
+      debugPrint('No se pudieron generar los datos de demostración: $e');
+    }
+  }
+}
+
+final sembradorDemoProvider = Provider<SembradorDemo>(SembradorDemo.new);
 
 // -------------------------------------------------------------- ajustes
 class Ajustes {
@@ -188,7 +254,16 @@ class AuthNotifier extends Notifier<Usuario?> {
   Usuario? build() => ref.watch(repositorioAuthProvider).sesionActual();
 
   Future<void> iniciarSesion(String usuario, String contrasena) async {
-    state = await _repo.iniciarSesion(usuario, contrasena);
+    final u = await _repo.iniciarSesion(usuario, contrasena);
+    // En las cuentas demo, el historial se prepara antes de entrar al inicio.
+    await ref.read(sembradorDemoProvider).asegurar(u.usuario);
+    state = _repo.sesionActual() ?? u;
+  }
+
+  /// Vuelve a leer el usuario guardado (si sigue siendo el de la sesión).
+  void refrescar() {
+    final u = _repo.sesionActual();
+    if (u != null && u.usuario == state?.usuario) state = u;
   }
 
   Future<void> registrar({
@@ -271,6 +346,7 @@ class HistorialNotifier extends AsyncNotifier<List<Sesion>> {
   Future<List<Sesion>> build() async {
     final usuario = ref.watch(authProvider);
     if (usuario == null) return const [];
+    await ref.read(sembradorDemoProvider).asegurar(usuario.usuario);
     return ref.watch(historialServicioProvider).obtener(usuario.usuario);
   }
 
@@ -397,6 +473,7 @@ class EvaluacionesNotifier extends AsyncNotifier<List<EvaluacionFuncional>> {
   Future<List<EvaluacionFuncional>> build() async {
     final usuario = ref.watch(authProvider);
     if (usuario == null) return const [];
+    await ref.read(sembradorDemoProvider).asegurar(usuario.usuario);
     return ref.watch(evaluacionesServicioProvider).obtener(usuario.usuario);
   }
 
@@ -562,7 +639,7 @@ class Resumen {
   factory Resumen.desde(List<Sesion> sesiones, {DateTime? hoy}) {
     final ahora = hoy ?? DateTime.now();
     final dia0 = DateTime(ahora.year, ahora.month, ahora.day);
-    int diasAtras(DateTime f) => dia0.difference(DateTime(f.year, f.month, f.day)).inDays;
+    int diasAtras(DateTime f) => diasEntre(f, dia0);
 
     final porDia = List<int>.filled(7, 0);
     for (final s in sesiones) {

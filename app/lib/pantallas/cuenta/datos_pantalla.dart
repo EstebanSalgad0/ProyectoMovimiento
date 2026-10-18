@@ -9,6 +9,7 @@ import '../../core/tema/tema.dart';
 import '../../core/utils/formato.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../demo/datos_demo.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/sesion.dart';
 import '../../servicios/auth_servicio.dart';
@@ -27,6 +28,7 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
   int _dias = 30;
   bool _generando = false;
   bool _exportando = false;
+  bool _restableciendo = false;
   int? _tamanoVideos;
 
   @override
@@ -141,6 +143,24 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
     await ref.read(evaluacionesProvider.notifier).borrarTodo();
     await _calcularVideos();
     _aviso('Historial eliminado');
+  }
+
+  Future<void> _restablecerDemo(String usuario) async {
+    if (!await _confirmar(
+      '¿Restablecer la cuenta de demostración?',
+      'Se borrarán los cambios hechos en esta cuenta y se volverá a crear su historial de ejemplo.',
+      'Restablecer',
+    )) {
+      return;
+    }
+    setState(() => _restableciendo = true);
+    try {
+      await ref.read(sembradorDemoProvider).restablecer(usuario);
+      await _calcularVideos();
+      _aviso('Datos de demostración restablecidos');
+    } finally {
+      if (mounted) setState(() => _restableciendo = false);
+    }
   }
 
   Future<void> _eliminarCuenta() async {
@@ -284,6 +304,22 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
               ],
             ),
           ),
+          if (usuario != null && esCuentaDemo(usuario.usuario)) ...[
+            const SizedBox(height: 22),
+            const EncabezadoSeccion(titulo: 'Demostración'),
+            Tarjeta(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: ListTile(
+                leading: Icon(Icons.science_outlined, color: p.primario),
+                title: const Text('Restablecer datos de demostración'),
+                subtitle: const Text('Vuelve a crear el historial de ejemplo de esta cuenta (datos ficticios)'),
+                trailing: _restableciendo
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : null,
+                onTap: _restableciendo ? null : () => _restablecerDemo(usuario.usuario),
+              ),
+            ),
+          ],
           const SizedBox(height: 22),
           const EncabezadoSeccion(titulo: 'Zona de cuidado'),
           Tarjeta(

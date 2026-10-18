@@ -11,7 +11,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medicina_app/demo/datos_demo.dart';
+import 'package:medicina_app/estado/proveedores.dart';
 import 'package:medicina_app/modelos/esqueleto.dart';
+import 'package:medicina_app/motor/especificacion.dart';
 import 'package:medicina_app/modelos/evaluacion.dart';
 import 'package:medicina_app/modelos/rutina.dart';
 import 'package:medicina_app/modelos/sesion.dart';
@@ -166,6 +169,16 @@ const _rutinaPropia = Rutina(
 
 Future<void> _capturar(WidgetTester tester, String nombre) async {
   await avanzar(tester, 10);
+  // Las imágenes (animaciones 3D) se decodifican fuera del reloj simulado.
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    });
+    await tester.pump(const Duration(milliseconds: 50));
+  }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('$_destino/$nombre.png'));
 }
 
@@ -389,5 +402,49 @@ void main() {
     await avanzar(t, 2);
     await t.drag(find.byType(ListView).first, const Offset(0, -560));
     await _capturar(t, '30_cuenta_ajustes');
+  });
+
+  // ---------------------------------------------------------- cuenta demo
+  Future<ProviderContainer> montarMaria(WidgetTester tester) async {
+    final datos = generarDatosDemo(cargarEspecificacion(), 'maria.demo');
+    final adjuntos = AdjuntosMemoria();
+    adjuntos.esqueletos.addAll(datos.esqueletos);
+    final c = await montarApp(
+      tester,
+      preferencias: {
+        'ajustes.bienvenida_vista': true,
+        'auth.sesion': 'maria.demo',
+        'rutinas.maria.demo': jsonEncode([for (final r in rutinasDemo('maria.demo')) r.toJson()]),
+        'objetivos.maria.demo': jsonEncode(ajustesAJson(objetivosDemo('maria.demo'))),
+      },
+      sesiones: datos.sesiones,
+      evaluaciones: datos.evaluaciones,
+      adjuntos: adjuntos,
+    );
+    await c.read(authProvider.notifier).actualizarPerfil(perfilDemo(c.read(authProvider)!));
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await avanzar(tester, 2);
+    return c;
+  }
+
+  testWidgets('33 demo: inicio de María', (t) async {
+    await montarMaria(t);
+    await _capturar(t, '33_demo_inicio');
+    await t.drag(find.byType(ListView).first, const Offset(0, -620));
+    await _capturar(t, '34_demo_inicio_actividad');
+  });
+
+  testWidgets('35 demo: progreso de María', (t) async {
+    await montarMaria(t);
+    await t.tap(find.text('Progreso').last);
+    await _capturar(t, '35_demo_progreso');
+    await t.drag(find.byType(ListView).first, const Offset(0, -900));
+    await _capturar(t, '36_demo_progreso_tendencias');
+  });
+
+  testWidgets('37 demo: logros de María', (t) async {
+    final c = await montarMaria(t);
+    c.read(routerProvider).push(Rutas.logros);
+    await _capturar(t, '37_demo_logros');
   });
 }

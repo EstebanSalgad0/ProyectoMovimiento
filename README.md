@@ -20,6 +20,10 @@ claras, en tiempo real o a partir de un video.
   <img src="docs/capturas/12_inicio_oscuro.png" width="23%" alt="Modo oscuro">
 </p>
 
+<p align="center">
+  <img src="docs/capturas/31_animaciones.png" width="60%" alt="Animaciones 3D de los 6 ejercicios">
+</p>
+
 ## Qué hace
 
 - **Tiempo real en el teléfono** (sin servidor ni internet): guía de encuadre, cuenta regresiva,
@@ -41,7 +45,11 @@ claras, en tiempo real o a partir de un video.
 - **Cuenta:** perfil completo con configuración inicial, cambio de contraseña, reporte PDF para el
   profesional, exportación de datos (JSON) y eliminación de la cuenta.
 - **6 ejercicios:** sentadilla, zancada, curl de bíceps sentado, press de hombros sentado, elevación
-  lateral y sentarse-pararse.
+  lateral y sentarse-pararse, cada uno con una **animación 3D renderizada en Blender** (personaje
+  mujer u hombre según el perfil, ritmo de una repetición real, indicador de fase, pausa y cámara lenta).
+- **Interfaz con movimiento:** secciones que aparecen escalonadas, números que cuentan, gráficos que se
+  trazan, tarjetas que responden al toque y una tarjeta animada con el entrenamiento del día.
+- **Cuentas de demostración** con historial ficticio completo para mostrar la app (ver abajo).
 
 Detalle de cada función, estado y próximos pasos: [plan de funciones](docs/PLAN_FUNCIONES.md).
 
@@ -96,7 +104,29 @@ flutter pub get
 flutter run
 ```
 
-Credenciales de demostración: `usuario.prueba` / `1234` (botón **Usar** en la pantalla de login).
+### Cuentas de demostración
+
+En la pantalla de login, la tarjeta **Cuentas de demostración** entra con un toque (clave `1234`). Los
+datos son ficticios y se generan la primera vez que se entra: movimientos sintéticos que pasan por el
+motor real de análisis, así cada sesión tiene repeticiones, gráfico, correcciones y esqueleto para
+**Revisar movimiento**.
+
+| Usuario | Perfil | Qué muestra |
+|---------|--------|-------------|
+| `maria.demo` | María González, 69 años, prótesis de rodilla | 8 semanas de rehabilitación: rutina propia indicada por su kinesióloga, técnica que mejora, dolor que baja, prueba de 30 s (7 → 13) y rango de rodilla (92° → 122°), objetivos personalizados. |
+| `carlos.demo` | Carlos Muñoz, 35 años, fuerza | 6 semanas de entrenamiento intenso, racha de 6 días, rutinas de pierna y tren superior, análisis de video. |
+| `usuario.prueba` | Cuenta general, 45 años | 5 semanas de uso variado con los 6 ejercicios. |
+
+Los datos se renuevan solos si tienen más de 3 días (así la racha y la semana siempre se ven al día).
+Para volver al estado inicial en cualquier momento: **Cuenta → Datos y privacidad → Restablecer datos de
+demostración**.
+
+<p align="center">
+  <img src="docs/capturas/33_demo_inicio.png" width="23%" alt="Inicio de María">
+  <img src="docs/capturas/34_demo_inicio_actividad.png" width="23%" alt="Entrenamiento de hoy y actividad">
+  <img src="docs/capturas/35_demo_progreso.png" width="23%" alt="Progreso de María">
+  <img src="docs/capturas/37_demo_logros.png" width="23%" alt="Logros de María">
+</p>
 
 ### Conexión app → servidor
 
@@ -114,13 +144,14 @@ La dirección se cambia en la app: **Cuenta → Servidor de análisis de video �
 
 ```bash
 cd servidor && pip install -r requirements-dev.txt && pytest      # 37 tests
-cd app && flutter analyze && flutter test                         # 89 tests
-cd app && flutter test test_capturas --update-goldens             # regenera docs/capturas (30 pantallas)
+cd app && flutter analyze && flutter test                         # 95 tests
+cd app && flutter test test_capturas --update-goldens             # regenera docs/capturas (pantallas y animaciones)
 ```
 
 ## Cómo probar en un teléfono
 
-1. Entra con `usuario.prueba` / `1234` (o crea una cuenta y completa la configuración inicial).
+1. Entra con una cuenta de demostración (`maria.demo`, `carlos.demo` o `usuario.prueba`, clave `1234`)
+   o crea una cuenta y completa la configuración inicial.
 2. **Entrenar → Rutinas →** "Activación diaria" → **Comenzar rutina**: apoya el teléfono donde se vea
    todo tu cuerpo y sigue las series; al final verás el resumen y podrás registrar cómo te sentiste.
 3. **Entrenar → Evaluaciones →** prueba de 30 segundos y goniómetro.

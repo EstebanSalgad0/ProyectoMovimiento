@@ -104,6 +104,9 @@ Las funciones marcadas con ✅ trabajan con datos guardados en el teléfono. Cua
 | H2 | **Inicio rediseñado**: meta semanal, accesos rápidos, rutina sugerida, recomendaciones y aviso de perfil incompleto. | ✅ |
 | H3 | **Ícono propio** de la app (Android adaptable y monocromo, iOS), dibujado con el mismo logo de la app. | ✅ |
 | H4 | Animaciones: aviso "¡Logro desbloqueado!" en cualquier pantalla, trofeo al completar una rutina, contador de la prueba de 30 s y anillos de meta y descanso. | ✅ |
+| H6 | **Animaciones 3D de los ejercicios** renderizadas en Blender (luz de estudio, sombra real, fondo transparente): personaje mujer u hombre según el perfil, ropa, mancuernas, silla y colchoneta; mismo ritmo y fases que la coreografía. En el detalle: fase actual, pausa y cámara lenta. Proceso reproducible en `app/tool/animaciones/`. | ✅ |
+| H8 | **Interfaz con movimiento**: aparición escalonada de secciones, números que cuentan, gráficos que se trazan, respuesta táctil en tarjetas y tarjeta "Tu entrenamiento de hoy" animada en Inicio. Respeta "reducir movimiento" del sistema. | ✅ |
+| H7 | **Cuentas de demostración** (`maria.demo`, `carlos.demo`, `usuario.prueba`): historial ficticio generado con el motor real, rutinas propias, sensaciones, evaluaciones, objetivos y revisiones del movimiento; acceso con un toque y opción para restablecerlas. | ✅ |
 | H5 | Modo de alto contraste y textos grandes verificados con lector de pantalla. | 📅 Fase 1 |
 
 ---
@@ -118,7 +121,8 @@ Las funciones marcadas con ✅ trabajan con datos guardados en el teléfono. Cua
 
 ## Cómo probar las funciones nuevas en un teléfono
 
-1. Entrar con `usuario.prueba` / `1234` (o crear una cuenta y completar la configuración inicial).
+1. Entrar con una cuenta de demostración desde el login (`maria.demo`, `carlos.demo` o `usuario.prueba`,
+   clave `1234`) o crear una cuenta y completar la configuración inicial.
 2. **Entrenar → Rutinas →** "Activación diaria" → *Comenzar*: deja el teléfono apoyado y sigue las series.
 3. **Entrenar → Evaluaciones →** "Sentarse y pararse 30 s" y "Goniómetro".
 4. Al terminar, registra dolor y esfuerzo; en el resultado usa **Revisar movimiento**.

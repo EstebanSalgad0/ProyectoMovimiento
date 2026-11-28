@@ -179,7 +179,7 @@ class DetalleRutinaPantalla extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'La app cuenta tus repeticiones y pasa sola a la siguiente serie. Deja el teléfono apoyado '
+                    'La app cuenta tus repeticiones y pasa sola a la siguiente serie. Deja el teléfono o el computador apoyado '
                     'donde se vea todo tu cuerpo; al cambiar de ejercicio te dirá cómo ubicarlo.',
                     style: context.textos.bodySmall?.copyWith(color: p.texto),
                   ),

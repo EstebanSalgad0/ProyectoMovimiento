@@ -63,11 +63,13 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
         negrita: negrita,
         dias: _dias,
       );
-      final archivo = await ExportacionServicio.guardarTemporal(
+      await ExportacionServicio.entregar(
+        ref.read(navegadorProvider),
         'reporte_${usuario.usuario}_${ExportacionServicio.marcaFecha(DateTime.now())}.pdf',
         bytes,
+        asunto: 'Reporte de actividad',
+        tipo: 'application/pdf',
       );
-      await ExportacionServicio.compartir(archivo, asunto: 'Reporte de actividad', tipo: 'application/pdf');
     } catch (e) {
       _aviso('No se pudo generar el reporte: $e');
     } finally {
@@ -87,11 +89,13 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
         rutinas: ref.read(rutinasPropiasProvider),
         objetivos: ref.read(objetivosProvider),
       );
-      final archivo = await ExportacionServicio.guardarTemporal(
+      await ExportacionServicio.entregar(
+        ref.read(navegadorProvider),
         'datos_${usuario.usuario}_${ExportacionServicio.marcaFecha(DateTime.now())}.json',
         utf8.encode(ExportacionServicio.jsonLegible(datos)),
+        asunto: 'Mis datos de Movimiento',
+        tipo: 'application/json',
       );
-      await ExportacionServicio.compartir(archivo, asunto: 'Mis datos de Movimiento', tipo: 'application/json');
     } catch (e) {
       _aviso('No se pudieron exportar los datos: $e');
     } finally {
@@ -134,7 +138,7 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
   Future<void> _borrarHistorial() async {
     if (!await _confirmar(
       '¿Borrar todo el historial?',
-      'Se eliminarán tus sesiones y evaluaciones de este teléfono. Esta acción no se puede deshacer.',
+      'Se eliminarán tus sesiones y evaluaciones de este navegador. Esta acción no se puede deshacer.',
       'Borrar',
     )) {
       return;
@@ -237,7 +241,7 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.inventory_2_outlined),
-                  title: const Text('Guardado en este teléfono'),
+                  title: const Text('Guardado en este navegador'),
                   subtitle: Text(
                     '${Formato.plural(sesiones.length, 'sesión', 'sesiones')} · '
                     '${Formato.plural(evaluaciones.length, 'evaluación', 'evaluaciones')}',
@@ -285,10 +289,10 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
               children: [
                 const ListTile(
                   leading: Icon(Icons.shield_outlined),
-                  title: Text('Procesamiento en el teléfono'),
+                  title: Text('Procesamiento en tu dispositivo'),
                   subtitle: Text(
-                    'En tiempo real, las imágenes no salen de tu dispositivo. Los videos solo se envían al servidor '
-                    'que tú configures.',
+                    'La cámara y los videos se analizan en tu navegador: las imágenes no se envían a ningún '
+                    'servidor. Tus datos se guardan en este navegador.',
                   ),
                 ),
                 if (usuario?.consentimientoFecha != null)
@@ -329,7 +333,7 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
                 ListTile(
                   leading: Icon(Icons.delete_outline_rounded, color: p.peligro),
                   title: Text('Borrar historial', style: TextStyle(color: p.peligro)),
-                  subtitle: const Text('Sesiones y evaluaciones de este teléfono'),
+                  subtitle: const Text('Sesiones y evaluaciones de este navegador'),
                   onTap: _borrarHistorial,
                 ),
                 ListTile(
@@ -388,7 +392,7 @@ class _DialogoEliminarCuentaState extends ConsumerState<_DialogoEliminarCuenta> 
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Se eliminarán tu cuenta y todos tus datos de este teléfono: sesiones, evaluaciones, rutinas y '
+              'Se eliminarán tu cuenta y todos tus datos de este navegador: sesiones, evaluaciones, rutinas y '
               'videos. Escribe tu contraseña para confirmar.',
             ),
             const SizedBox(height: 14),

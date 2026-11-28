@@ -12,6 +12,7 @@ import 'package:medicina_app/modelos/sesion.dart';
 import 'package:medicina_app/motor/analizador.dart';
 import 'package:medicina_app/motor/especificacion.dart';
 import 'package:medicina_app/motor/puntos.dart';
+import 'package:medicina_app/plataforma/navegador.dart';
 import 'package:medicina_app/servicios/adjuntos_servicio.dart';
 import 'package:medicina_app/servicios/evaluaciones_servicio.dart';
 import 'package:medicina_app/servicios/historial_servicio.dart';
@@ -42,6 +43,7 @@ Future<ProviderContainer> montarApp(
   List<Sesion> sesiones = const [],
   List<EvaluacionFuncional> evaluaciones = const [],
   AdjuntosMemoria? adjuntos,
+  Navegador? navegador,
   bool datosDemo = false,
 }) async {
   SharedPreferences.setMockInitialValues(preferencias);
@@ -56,6 +58,7 @@ Future<ProviderContainer> montarApp(
       adjuntosServicioProvider.overrideWithValue(adjuntos ?? AdjuntosMemoria()),
       datosDemoActivosProvider.overrideWithValue(datosDemo),
       sembradorDemoProvider.overrideWith((ref) => SembradorDemo(ref, enOtroIsolate: false)),
+      if (navegador != null) navegadorProvider.overrideWithValue(navegador),
     ],
   );
   addTearDown(contenedor.dispose);

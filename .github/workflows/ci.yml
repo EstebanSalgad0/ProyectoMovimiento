@@ -38,3 +38,5 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test test_capturas
       - run: flutter analyze
       - run: flutter test
+      - name: Compilar la app web
+        run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run

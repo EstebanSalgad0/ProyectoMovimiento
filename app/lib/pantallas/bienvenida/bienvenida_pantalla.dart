@@ -31,7 +31,7 @@ class _BienvenidaPantallaState extends ConsumerState<BienvenidaPantalla> {
   late final _contenido = <_Pagina>[
     _Pagina(
       'Tu movimiento,\nanalizado con IA',
-      'La cámara de tu teléfono detecta 33 puntos de tu cuerpo y evalúa la técnica de cada repetición.',
+      'La cámara de tu teléfono o computador detecta 33 puntos de tu cuerpo y evalúa la técnica de cada repetición.',
       (_) => const IlustracionEjercicio(ejercicioId: 'sentadilla', animada: true, conFondo: false),
     ),
     _Pagina(

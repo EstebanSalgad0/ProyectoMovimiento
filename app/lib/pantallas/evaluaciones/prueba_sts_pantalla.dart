@@ -71,7 +71,7 @@ class _PruebaStsPantallaState extends ConsumerState<PruebaStsPantalla>
     if (ejercicio == null) return;
     final ajustes = ref.read(ajustesProvider);
     final voz = ref.read(vozProvider)..cambiarVelocidad(ajustes.velocidadVoz);
-    final camara = CamaraPose(preferirFrontal: ajustes.camaraFrontal);
+    final camara = CamaraPose(preferirFrontal: ajustes.camaraFrontal, modelo: ajustes.modeloPose);
     final ctrl = ControladorTiempoReal(
       camara: camara,
       spec: spec,
@@ -256,7 +256,7 @@ class _Intro extends StatelessWidget {
     const pasos = [
       'Usa una silla firme sin apoyabrazos, apoyada contra la pared.',
       'Siéntate al centro, con los pies apoyados en el suelo y los brazos cruzados sobre el pecho.',
-      'Deja el teléfono de costado, a unos 2,5 m, para que se vea todo tu cuerpo y la silla.',
+      'Deja la cámara de costado, a unos 2,5 m, para que se vea todo tu cuerpo y la silla.',
       'Cuando escuches «Comienza», ponte de pie por completo y vuelve a sentarte tantas veces como puedas.',
     ];
     return Scaffold(

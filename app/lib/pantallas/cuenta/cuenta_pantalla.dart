@@ -13,10 +13,10 @@ import '../../core/widgets/tarjeta.dart';
 import '../../estado/proveedores.dart';
 import '../../rutas.dart';
 import '../../servicios/auth_servicio.dart';
-import '../../servicios/servicio_ia.dart';
+import '../../plataforma/navegador.dart';
 import '../../core/widgets/movimiento.dart';
 
-/// Perfil, logros, ajustes de entrenamiento, apariencia, servidor y datos.
+/// Perfil, logros, ajustes de entrenamiento, apariencia, detector y datos.
 class CuentaPantalla extends ConsumerWidget {
   const CuentaPantalla({super.key});
 
@@ -25,7 +25,7 @@ class CuentaPantalla extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Cerrar sesión?'),
-        content: const Text('Tus sesiones quedan guardadas en este teléfono.'),
+        content: const Text('Tus sesiones quedan guardadas en este navegador.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cerrar sesión')),
@@ -296,8 +296,40 @@ class CuentaPantalla extends ConsumerWidget {
               ),
               const SizedBox(height: 24),
 
-              const EncabezadoSeccion(titulo: 'Servidor de análisis de video'),
-              const _TarjetaServidor(),
+              const EncabezadoSeccion(titulo: 'Detección del movimiento'),
+              Tarjeta(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<ModeloPose>(
+                        segments: [
+                          for (final m in ModeloPose.values)
+                            ButtonSegment(
+                              value: m,
+                              label: Text(m.etiqueta),
+                              icon: Icon(
+                                m == ModeloPose.preciso ? Icons.center_focus_strong_rounded : Icons.bolt_rounded,
+                              ),
+                            ),
+                        ],
+                        selected: {ajustes.modeloPose},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (s) => notificador.cambiarModeloPose(s.first),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(ajustes.modeloPose.detalle, style: context.textos.bodySmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      'La cámara y los videos se analizan en tu dispositivo con MediaPipe; no se envían imágenes a '
+                      'ningún servidor.',
+                      style: context.textos.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 24),
 
               const EncabezadoSeccion(titulo: 'Cuenta y datos'),
@@ -443,157 +475,6 @@ class _DialogoContrasenaState extends ConsumerState<_DialogoContrasena> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
         FilledButton(onPressed: _guardando ? null : _guardar, child: const Text('Guardar')),
-      ],
-    );
-  }
-}
-
-class _TarjetaServidor extends ConsumerStatefulWidget {
-  const _TarjetaServidor();
-
-  @override
-  ConsumerState<_TarjetaServidor> createState() => _TarjetaServidorState();
-}
-
-class _TarjetaServidorState extends ConsumerState<_TarjetaServidor> {
-  EstadoServidor? _estado;
-  bool _probando = false;
-
-  Future<void> _probar() async {
-    setState(() => _probando = true);
-    final estado = await ref.read(servicioIAProvider).verificar();
-    if (mounted) {
-      setState(() {
-        _estado = estado;
-        _probando = false;
-      });
-    }
-  }
-
-  Future<void> _editar() async {
-    final nueva = await showDialog<String>(
-      context: context,
-      builder: (_) => _DialogoServidor(inicial: ref.read(ajustesProvider).urlServidor),
-    );
-    if (nueva == null) return;
-    await ref.read(ajustesProvider.notifier).cambiarUrlServidor(nueva);
-    setState(() => _estado = null);
-    await _probar();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.paleta;
-    final url = ref.watch(ajustesProvider.select((a) => a.urlServidor));
-    final estado = _estado;
-    final (color, texto) = estado == null
-        ? (p.textoTerciario, 'Sin verificar')
-        : estado.disponible
-        ? (p.exito, 'Conectado${estado.version == null ? '' : ' · v${estado.version}'}')
-        : (p.peligro, 'Sin conexión');
-    return Tarjeta(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconoCaja(icono: Icons.dns_outlined, color: p.primario, fondo: p.primarioSuave, tamano: 40),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(url, style: context.textos.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(texto, style: context.textos.bodySmall?.copyWith(color: color)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (estado != null && !estado.disponible && estado.detalle != null) ...[
-            const SizedBox(height: 10),
-            Text(estado.detalle!, style: context.textos.bodySmall),
-          ],
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: BotonPrincipal(
-                  texto: 'Probar',
-                  variante: VarianteBoton.suave,
-                  cargando: _probando,
-                  onPressed: _probar,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: BotonPrincipal(texto: 'Cambiar', variante: VarianteBoton.secundario, onPressed: _editar),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Solo se usa para analizar videos. El modo tiempo real funciona sin servidor.',
-            style: context.textos.bodySmall,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DialogoServidor extends StatefulWidget {
-  final String inicial;
-  const _DialogoServidor({required this.inicial});
-
-  @override
-  State<_DialogoServidor> createState() => _DialogoServidorState();
-}
-
-class _DialogoServidorState extends State<_DialogoServidor> {
-  late final _ctrl = TextEditingController(text: widget.inicial);
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Dirección del servidor'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _ctrl,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: const InputDecoration(hintText: 'http://192.168.1.50:8000'),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Emulador Android: http://10.0.2.2:8000\nTeléfono físico: la IP local de tu PC en la misma red Wi-Fi.',
-            style: context.textos.bodySmall,
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(context, _ctrl.text), child: const Text('Guardar')),
       ],
     );
   }

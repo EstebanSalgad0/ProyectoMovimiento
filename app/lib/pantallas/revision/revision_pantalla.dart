@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,8 +53,9 @@ class _RevisionPantallaState extends ConsumerState<RevisionPantalla> with Single
         esq = await ref.read(adjuntosServicioProvider).leerEsqueleto(sesion.id);
       } catch (_) {}
       final ruta = sesion.videoRuta;
-      if (ruta != null && File(ruta).existsSync()) {
-        final c = VideoPlayerController.file(File(ruta));
+      final url = ruta == null ? null : await ref.read(adjuntosServicioProvider).urlVideo(ruta);
+      if (url != null) {
+        final c = VideoPlayerController.networkUrl(Uri.parse(url));
         try {
           await c.initialize();
           c.addListener(_alCambiarVideo);

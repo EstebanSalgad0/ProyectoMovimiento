@@ -1,0 +1,447 @@
+// Puente entre la app (Flutter web) y las capacidades del navegador:
+//   - poseWeb:     cámara + detección de pose con MediaPipe Pose Landmarker
+//                  (en vivo y sobre un video), en el mismo dispositivo.
+//   - almacenWeb:  datos de la app en IndexedDB (historial, esqueletos, videos).
+//   - archivosWeb: entregar un archivo generado (PDF, JSON) al usuario.
+//
+// La app llama a estas funciones desde lib/plataforma/*_web.dart.
+(function () {
+  'use strict';
+
+  const NUM_PUNTOS = 33;
+  // Por punto: x, y, z en píxeles (z con la escala del ancho), visibilidad y
+  // x, y, z en metros (world landmarks). Mismo formato que usa el servidor.
+  const VALORES_POR_PUNTO = 7;
+  // Un punto fuera de la imagen (con este margen) se marca como no visible,
+  // igual que en servidor/motor/puntos.py.
+  const MARGEN_FUERA = 0.05;
+
+  const base = () => new URL('pose/', document.baseURI).href;
+
+  // ------------------------------------------------------------- detector
+  let promesaVision = null;
+  let detector = null; // { modelo, promesa }
+  let ultimoTs = 0;
+  let desfaseTs = 0;
+  let delegado = null;
+
+  function vision() {
+    if (!promesaVision) promesaVision = import(base() + 'vision_bundle.mjs');
+    return promesaVision;
+  }
+
+  async function crear(modelo, delegate) {
+    const v = await vision();
+    const archivos = await v.FilesetResolver.forVisionTasks(base() + 'wasm');
+    return v.PoseLandmarker.createFromOptions(archivos, {
+      baseOptions: { modelAssetPath: base() + 'modelos/pose_landmarker_' + modelo + '.task', delegate },
+      runningMode: 'VIDEO',
+      numPoses: 1,
+      minPoseDetectionConfidence: 0.5,
+      minPosePresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    });
+  }
+
+  /** Carga (una vez) el modelo pedido: 'lite' o 'full'. Usa la GPU si existe. */
+  function cargarModelo(modelo) {
+    if (detector && detector.modelo === modelo) return detector.promesa.then(() => delegado);
+    const anterior = detector;
+    const promesa = (async () => {
+      if (anterior) {
+        try {
+          (await anterior.promesa).close();
+        } catch (_) {}
+      }
+      try {
+        const d = await crear(modelo, 'GPU');
+        delegado = 'GPU';
+        return d;
+      } catch (e) {
+        console.warn('Detector en GPU no disponible; se usa la CPU.', e);
+        const d = await crear(modelo, 'CPU');
+        delegado = 'CPU';
+        return d;
+      }
+    })();
+    detector = { modelo, promesa, listo: null };
+    const actual = detector;
+    promesa.then(
+      (d) => {
+        actual.listo = d;
+      },
+      () => {
+        if (detector === actual) detector = null;
+      },
+    );
+    return promesa.then(() => delegado);
+  }
+
+  /** Igual que cargarModelo, pero nunca falla: devuelve { delegado } o { error }. */
+  async function prepararModelo(modelo) {
+    try {
+      return { delegado: await cargarModelo(modelo) };
+    } catch (e) {
+      return { error: (e && e.name) || 'Error', mensaje: String((e && e.message) || e) };
+    }
+  }
+
+  /** Detecta la pose en el cuadro actual de [fuente]. tMs: tiempo de la sesión. */
+  function detectar(fuente, tMs, ancho, alto) {
+    const d = detector && detector.listo;
+    if (!d || !ancho || !alto) return null;
+    // MediaPipe exige marcas de tiempo crecientes en todo el ciclo de vida del
+    // detector, aunque se cambie de sesión o de video.
+    let ts = Math.round(tMs) + desfaseTs;
+    if (ts <= ultimoTs) {
+      desfaseTs += ultimoTs + 1 - ts;
+      ts = ultimoTs + 1;
+    }
+    ultimoTs = ts;
+    const r = d.detectForVideo(fuente, ts);
+    const img = r.landmarks && r.landmarks[0];
+    if (!img) return null;
+    const mundo = r.worldLandmarks && r.worldLandmarks[0];
+    const salida = new Float32Array(NUM_PUNTOS * VALORES_POR_PUNTO);
+    for (let i = 0; i < NUM_PUNTOS; i++) {
+      const p = img[i];
+      const o = i * VALORES_POR_PUNTO;
+      const fuera = p.x < -MARGEN_FUERA || p.x > 1 + MARGEN_FUERA || p.y < -MARGEN_FUERA || p.y > 1 + MARGEN_FUERA;
+      salida[o] = p.x * ancho;
+      salida[o + 1] = p.y * alto;
+      salida[o + 2] = p.z * ancho;
+      salida[o + 3] = fuera ? 0 : p.visibility == null ? 1 : p.visibility;
+      const w = mundo && mundo[i];
+      salida[o + 4] = w ? w.x : NaN;
+      salida[o + 5] = w ? w.y : NaN;
+      salida[o + 6] = w ? w.z : NaN;
+    }
+    return salida;
+  }
+
+  // ---------------------------------------------------------------- cámara
+  function soportaCamara() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  }
+
+  async function contarCamaras() {
+    try {
+      const dispositivos = await navigator.mediaDevices.enumerateDevices();
+      return dispositivos.filter((d) => d.kind === 'videoinput').length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function esperarEvento(el, nombre) {
+    return new Promise((resolver, rechazar) => {
+      const ok = () => {
+        limpiar();
+        resolver();
+      };
+      const mal = () => {
+        limpiar();
+        rechazar(el.error || new Error('No se pudo cargar el video'));
+      };
+      const limpiar = () => {
+        el.removeEventListener(nombre, ok);
+        el.removeEventListener('error', mal);
+      };
+      el.addEventListener(nombre, ok);
+      el.addEventListener('error', mal);
+    });
+  }
+
+  /**
+   * Abre la cámara. Devuelve { video, ancho, alto, frontal } o, si falla,
+   * { error, mensaje } (error: NotAllowedError, NotFoundError, …).
+   */
+  async function abrirCamara(frontal) {
+    try {
+      return await abrirCamaraOFallar(frontal);
+    } catch (e) {
+      return { error: (e && e.name) || 'Error', mensaje: String((e && e.message) || e) };
+    }
+  }
+
+  async function abrirCamaraOFallar(frontal) {
+    if (!soportaCamara()) {
+      const e = new Error('Este navegador no permite usar la cámara (se necesita HTTPS).');
+      e.name = 'NotSupportedError';
+      throw e;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: frontal ? 'user' : 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
+    });
+    const video = document.createElement('video');
+    video.setAttribute('playsinline', '');
+    video.muted = true;
+    video.autoplay = true;
+    video.style.width = '100%';
+    video.style.height = '100%';
+    video.style.objectFit = 'cover';
+    video.style.pointerEvents = 'none';
+    video.srcObject = stream;
+    if (video.readyState < 1) await esperarEvento(video, 'loadedmetadata');
+    try {
+      await video.play();
+    } catch (_) {}
+    const ajustes = stream.getVideoTracks()[0]?.getSettings?.() || {};
+    // Las webcams de computador no informan "facingMode": se tratan como frontales.
+    const esFrontal = ajustes.facingMode ? ajustes.facingMode !== 'environment' : frontal;
+    if (esFrontal) video.style.transform = 'scaleX(-1)';
+    return { video, ancho: video.videoWidth, alto: video.videoHeight, frontal: esFrontal };
+  }
+
+  function cerrarCamara(camara) {
+    if (!camara || !camara.video) return;
+    const stream = camara.video.srcObject;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    camara.video.srcObject = null;
+    camara.video.remove();
+  }
+
+  const bucles = new Map();
+  let siguienteBucle = 1;
+
+  /**
+   * Analiza cada cuadro nuevo de la cámara y llama a alCuadro(datos | null,
+   * ancho, alto). Si el detector tarda, se procesa siempre el cuadro más reciente.
+   */
+  function iniciarBucle(video, alCuadro) {
+    const id = siguienteBucle++;
+    const estado = { activo: true };
+    bucles.set(id, estado);
+    const inicio = performance.now();
+    const usarRvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+    const siguiente = () => {
+      if (!estado.activo) return;
+      if (usarRvfc) video.requestVideoFrameCallback(paso);
+      else requestAnimationFrame(paso);
+    };
+    let ultimoTiempoVideo = -1;
+    let ultimoProceso = performance.now();
+    const procesar = () => {
+      ultimoProceso = performance.now();
+      try {
+        if (video.readyState >= 2 && video.currentTime !== ultimoTiempoVideo && detector && detector.listo) {
+          ultimoTiempoVideo = video.currentTime;
+          const datos = detectar(video, performance.now() - inicio, video.videoWidth, video.videoHeight);
+          alCuadro(datos, video.videoWidth, video.videoHeight);
+        }
+      } catch (e) {
+        console.error('Error de detección', e);
+      }
+    };
+    const paso = () => {
+      if (!estado.activo) return;
+      procesar();
+      siguiente();
+    };
+    // Respaldo: si el navegador deja de avisar cuadros nuevos (video aún no
+    // visible, pestaña en segundo plano), se sigue analizando cada ~150 ms.
+    estado.vigilante = setInterval(() => {
+      if (estado.activo && performance.now() - ultimoProceso > 300) procesar();
+    }, 150);
+    siguiente();
+    return id;
+  }
+
+  function detenerBucle(id) {
+    const e = bucles.get(id);
+    if (e) {
+      e.activo = false;
+      clearInterval(e.vigilante);
+    }
+    bucles.delete(id);
+  }
+
+  // ------------------------------------------------------ análisis de video
+  let cancelado = false;
+
+  function cancelarVideo() {
+    cancelado = true;
+  }
+
+  async function buscar(video, t) {
+    const p = esperarEvento(video, 'seeked');
+    video.currentTime = t;
+    await p;
+  }
+
+  /**
+   * Recorre el video [url] a [fps] cuadros por segundo y llama a
+   * alCuadro(tMs, datos | null, ancho, alto, progreso). Devuelve
+   * { ancho, alto, duracionMs, cancelado } o { error, mensaje }.
+   */
+  async function analizarVideo(url, fps, alCuadro) {
+    try {
+      return await analizarVideoOFallar(url, fps, alCuadro);
+    } catch (e) {
+      return { error: (e && e.name) || 'Error', mensaje: String((e && e.message) || e) };
+    }
+  }
+
+  async function analizarVideoOFallar(url, fps, alCuadro) {
+    cancelado = false;
+    const video = document.createElement('video');
+    video.muted = true;
+    video.setAttribute('playsinline', '');
+    video.preload = 'auto';
+    video.src = url;
+    try {
+      if (video.readyState < 2) await esperarEvento(video, 'loadeddata');
+      // Algunos navegadores (Safari) no pintan cuadros al buscar si el video nunca se reprodujo.
+      try {
+        await video.play();
+        video.pause();
+      } catch (_) {}
+      let duracion = video.duration;
+      if (!isFinite(duracion)) {
+        // Videos grabados en el navegador (webm) a veces no informan su duración.
+        await buscar(video, 1e7);
+        duracion = video.duration;
+        if (!isFinite(duracion)) duracion = video.currentTime;
+      }
+      const ancho = video.videoWidth;
+      const alto = video.videoHeight;
+      if (!ancho || !alto || !duracion) throw new Error('El video no tiene imagen o está vacío.');
+      const paso = 1 / fps;
+      for (let t = 0; t <= duracion; t += paso) {
+        if (cancelado) return { ancho, alto, duracionMs: Math.round(duracion * 1000), cancelado: true };
+        await buscar(video, Math.min(t, Math.max(0, duracion - 0.001)));
+        const tMs = Math.round(t * 1000);
+        const datos = detectar(video, tMs, ancho, alto);
+        alCuadro(tMs, datos, ancho, alto, Math.min(1, t / duracion));
+        // Deja respirar a la interfaz cada cierto tiempo.
+        if (Math.round(t * fps) % 6 === 0) await new Promise((r) => setTimeout(r, 0));
+      }
+      return { ancho, alto, duracionMs: Math.round(duracion * 1000), cancelado: false };
+    } finally {
+      video.removeAttribute('src');
+      video.load();
+    }
+  }
+
+  window.poseWeb = {
+    soportaCamara,
+    contarCamaras,
+    prepararModelo,
+    abrirCamara,
+    cerrarCamara,
+    iniciarBucle,
+    detenerBucle,
+    analizarVideo,
+    cancelarVideo,
+    delegado: () => delegado,
+  };
+
+  // ------------------------------------------------------------- IndexedDB
+  const NOMBRE_DB = 'proyecto-movimiento';
+  const TABLA = 'datos';
+  let promesaDb = null;
+
+  function db() {
+    if (!promesaDb) {
+      promesaDb = new Promise((resolver, rechazar) => {
+        const req = indexedDB.open(NOMBRE_DB, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(TABLA);
+        req.onsuccess = () => resolver(req.result);
+        req.onerror = () => rechazar(req.error);
+      });
+      promesaDb.catch(() => {
+        promesaDb = null;
+      });
+    }
+    return promesaDb;
+  }
+
+  async function operar(modo, fn) {
+    const d = await db();
+    return new Promise((resolver, rechazar) => {
+      const tx = d.transaction(TABLA, modo);
+      const req = fn(tx.objectStore(TABLA));
+      tx.oncomplete = () => resolver(req ? req.result : undefined);
+      tx.onerror = () => rechazar(tx.error);
+      tx.onabort = () => rechazar(tx.error);
+    });
+  }
+
+  const almacenWeb = {
+    leer: (clave) => operar('readonly', (t) => t.get(clave)).then((v) => (v === undefined ? null : v)),
+    escribir: (clave, valor) => operar('readwrite', (t) => t.put(valor, clave)),
+    borrar: (clave) => operar('readwrite', (t) => t.delete(clave)),
+    claves: async (prefijo) => {
+      const todas = await operar('readonly', (t) => t.getAllKeys());
+      return todas.filter((k) => typeof k === 'string' && k.startsWith(prefijo));
+    },
+    /** Copia un video (URL blob: del archivo elegido) a IndexedDB. */
+    guardarVideo: async (clave, url) => {
+      const blob = await (await fetch(url)).blob();
+      await operar('readwrite', (t) => t.put(blob, clave));
+      return blob.size;
+    },
+    /** URL reproducible de un video guardado, o null si no existe. */
+    urlVideo: async (clave) => {
+      const blob = await operar('readonly', (t) => t.get(clave));
+      return blob instanceof Blob ? URL.createObjectURL(blob) : null;
+    },
+    tamanoVideos: async (prefijo) => {
+      const d = await db();
+      return new Promise((resolver, rechazar) => {
+        let total = 0;
+        const req = d.transaction(TABLA, 'readonly').objectStore(TABLA).openCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (!c) return resolver(total);
+          if (typeof c.key === 'string' && c.key.startsWith(prefijo) && c.value instanceof Blob) total += c.value.size;
+          c.continue();
+        };
+        req.onerror = () => rechazar(req.error);
+      });
+    },
+    /** Pide al navegador que no borre los datos si falta espacio. */
+    persistir: async () => {
+      try {
+        return navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false;
+      } catch (_) {
+        return false;
+      }
+    },
+  };
+  window.almacenWeb = almacenWeb;
+
+  // ---------------------------------------------------------------- archivos
+  window.archivosWeb = {
+    /**
+     * Entrega un archivo: en teléfonos abre el menú de compartir (si el
+     * navegador lo permite); en computadores lo descarga.
+     */
+    entregar: async (nombre, bytes, tipo, titulo) => {
+      const archivo = new File([bytes], nombre, { type: tipo });
+      const tactil = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      if (tactil && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try {
+          await navigator.share({ files: [archivo], title: titulo });
+          return 'compartido';
+        } catch (e) {
+          if (e && e.name === 'AbortError') return 'cancelado';
+        }
+      }
+      const url = URL.createObjectURL(archivo);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nombre;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      return 'descargado';
+    },
+  };
+})();

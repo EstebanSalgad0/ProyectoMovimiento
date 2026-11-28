@@ -214,6 +214,7 @@ class _ProgresoPantallaState extends ConsumerState<ProgresoPantalla> {
         .showSnackBar(
           SnackBar(
             content: const Text('Sesión eliminada'),
+            persist: false,
             action: SnackBarAction(label: 'Deshacer', onPressed: () {}),
           ),
         )

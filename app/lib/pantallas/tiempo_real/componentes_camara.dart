@@ -1,4 +1,3 @@
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -41,40 +40,46 @@ class VistaCamaraPose extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = camara.camara;
-    if (c == null || !c.value.isInitialized || c.value.previewSize == null) return const SizedBox.shrink();
+    final vista = camara.vistaPrevia();
+    final tamanoVista = camara.tamanoVista;
+    if (vista == null || tamanoVista == null) return const SizedBox.shrink();
     final puntos = camara.puntos;
     final tamano = camara.tamanoImagen;
-    // En vertical la vista previa tiene la relación de aspecto invertida.
-    return ClipRect(
-      child: FittedBox(
-        fit: BoxFit.cover,
-        child: SizedBox(
-          width: c.value.previewSize!.height,
-          height: c.value.previewSize!.width,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              CameraPreview(c),
-              if (mostrarEsqueleto && puntos != null && tamano != null)
-                CustomPaint(
-                  painter: PintorEsqueleto(
-                    puntos: puntos,
-                    tamanoImagen: tamano,
-                    rotacion: camara.rotacion,
-                    lente: camara.lente,
-                    destacados: destacados,
-                    zonasConAlerta: zonasConAlerta,
-                    color: PaletaApp.oscuro.acento,
-                    colorAlerta: PaletaApp.oscuro.peligro,
-                    visibilidadMinima: visibilidadMinima,
-                  ),
-                ),
-              if (pintorExtra != null) CustomPaint(painter: pintorExtra),
-            ],
+    // El video del navegador se recorta para cubrir la pantalla (object-fit:
+    // cover); los dibujos usan el mismo recorte con un FittedBox.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(child: vista),
+        ClipRect(
+          child: FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: tamanoVista.width,
+              height: tamanoVista.height,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (mostrarEsqueleto && puntos != null && tamano != null)
+                    CustomPaint(
+                      painter: PintorEsqueleto(
+                        puntos: puntos,
+                        tamanoImagen: tamano,
+                        espejo: camara.espejo,
+                        destacados: destacados,
+                        zonasConAlerta: zonasConAlerta,
+                        color: PaletaApp.oscuro.acento,
+                        colorAlerta: PaletaApp.oscuro.peligro,
+                        visibilidadMinima: visibilidadMinima,
+                      ),
+                    ),
+                  if (pintorExtra != null) CustomPaint(painter: pintorExtra),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -210,8 +215,8 @@ class EstadoCamaraVista extends StatelessWidget {
       EstadoCamara.sinPermiso => ErrorCamara(
         titulo: 'Necesitamos acceso a la cámara',
         texto:
-            'Permite el uso de la cámara en la configuración del teléfono para analizar tu movimiento. '
-            'Las imágenes se procesan en el teléfono y no se guardan.',
+            'Permite el uso de la cámara en el navegador (ícono de la cámara o del candado junto a la '
+            'dirección) para analizar tu movimiento. Las imágenes se procesan en tu dispositivo y no se guardan.',
         onReintentar: camara.iniciar,
       ),
       EstadoCamara.sinCamara => const ErrorCamara(
@@ -223,7 +228,7 @@ class EstadoCamaraVista extends StatelessWidget {
         texto: camara.mensajeError ?? 'Ocurrió un error inesperado.',
         onReintentar: camara.iniciar,
       ),
-      EstadoCamara.lista => camara.camara == null ? const MensajeCamara(cargando: true, titulo: 'Reanudando…') : hijo,
+      EstadoCamara.lista => !camara.abierta ? const MensajeCamara(cargando: true, titulo: 'Reanudando…') : hijo,
     };
   }
 }
@@ -628,7 +633,7 @@ class HudEntrenamiento extends StatelessWidget {
               ? BannerAviso(
                   key: const ValueKey('faltan'),
                   titulo: 'No se ven ${nombresGrupo[faltan.first] ?? faltan.first}',
-                  detalle: 'Aléjate un poco o ajusta el teléfono.',
+                  detalle: 'Aléjate un poco o ajusta la cámara.',
                   severidad: Severidad.info,
                 )
               : mostrarAviso

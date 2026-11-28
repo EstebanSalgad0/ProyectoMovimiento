@@ -196,6 +196,7 @@ class ItemEvaluacion extends ConsumerWidget {
           ..showSnackBar(
             SnackBar(
               content: const Text('Evaluación eliminada'),
+              persist: false,
               action: SnackBarAction(
                 label: 'Deshacer',
                 onPressed: () => ref.read(evaluacionesProvider.notifier).agregar(e),

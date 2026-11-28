@@ -4,6 +4,8 @@
 #   ./levantar.sh            compila (si hace falta) y levanta app + servidor
 #   ./levantar.sh pruebas    corre las pruebas de la app y del servidor
 #   ./levantar.sh apagar     detiene todo
+#   ./levantar.sh validar [--demo | --modelo lite | --codigos]
+#                            mide el modelo con los videos de validacion/
 set -e
 cd "$(dirname "$0")"
 
@@ -14,6 +16,10 @@ fi
 
 case "${1:-}" in
   apagar) exec docker compose down ;;
+  validar)
+    shift
+    docker compose --profile validacion build validacion
+    exec docker compose --profile validacion run --rm validacion "$@" ;;
   pruebas)
     docker compose --profile pruebas build pruebas-app pruebas-servidor
     echo "\n== Pruebas de la app =="

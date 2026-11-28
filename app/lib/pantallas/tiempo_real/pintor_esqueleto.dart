@@ -1,6 +1,4 @@
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 
 import '../../motor/puntos.dart';
 import 'camara_pose.dart';
@@ -40,12 +38,11 @@ const _segmentosPorZona = <String, List<List<int>>>{
   ],
 };
 
-/// Dibuja los puntos detectados por ML Kit sobre la vista de la cámara.
+/// Dibuja los puntos detectados sobre la vista de la cámara.
 class PintorEsqueleto extends CustomPainter {
   final List<Punto> puntos;
   final Size tamanoImagen;
-  final InputImageRotation rotacion;
-  final CameraLensDirection lente;
+  final bool espejo;
   final Set<int> destacados;
   final Set<String> zonasConAlerta;
   final Color color;
@@ -55,8 +52,7 @@ class PintorEsqueleto extends CustomPainter {
   PintorEsqueleto({
     required this.puntos,
     required this.tamanoImagen,
-    required this.rotacion,
-    required this.lente,
+    required this.espejo,
     required this.destacados,
     required this.zonasConAlerta,
     required this.color,
@@ -66,7 +62,7 @@ class PintorEsqueleto extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    Offset pos(int i) => aLienzo(puntos[i].x, puntos[i].y, size, tamanoImagen, rotacion, lente);
+    Offset pos(int i) => aLienzo(puntos[i].x, puntos[i].y, size, tamanoImagen, espejo);
     bool visible(int i) => puntos[i].v >= visibilidadMinima;
 
     final enAlerta = <String>{};

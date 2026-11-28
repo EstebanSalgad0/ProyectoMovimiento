@@ -16,7 +16,7 @@ import 'componentes_camara.dart';
 import 'controlador_tiempo_real.dart';
 
 /// Entrenamiento libre en tiempo real: la detección de pose y el análisis
-/// ocurren en el teléfono (ML Kit + motor local), sin necesidad de servidor.
+/// ocurren en el navegador (MediaPipe + motor local), sin necesidad de servidor.
 class TiempoRealPantalla extends ConsumerStatefulWidget {
   final String? ejercicioId;
 
@@ -52,7 +52,7 @@ class _TiempoRealPantallaState extends ConsumerState<TiempoRealPantalla>
   void _crear(EjercicioSpec ejercicio) {
     final ajustes = ref.read(ajustesProvider);
     final voz = ref.read(vozProvider)..cambiarVelocidad(ajustes.velocidadVoz);
-    final camara = CamaraPose(preferirFrontal: ajustes.camaraFrontal);
+    final camara = CamaraPose(preferirFrontal: ajustes.camaraFrontal, modelo: ajustes.modeloPose);
     final ctrl = ControladorTiempoReal(
       camara: camara,
       spec: ref.read(especificacionPersonalizadaProvider),

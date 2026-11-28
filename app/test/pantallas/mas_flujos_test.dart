@@ -1,49 +1,61 @@
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medicina_app/app.dart';
 import 'package:medicina_app/estado/proveedores.dart';
-import 'package:medicina_app/modelos/resultado_analisis.dart';
+import 'package:medicina_app/motor/puntos.dart';
 import 'package:medicina_app/pantallas/analizando/analizando_pantalla.dart';
+import 'package:medicina_app/plataforma/navegador.dart';
+import 'package:medicina_app/plataforma/navegador_memoria.dart';
 import 'package:medicina_app/rutas.dart';
 import 'package:medicina_app/servicios/adjuntos_servicio.dart';
 import 'package:medicina_app/servicios/evaluaciones_servicio.dart';
 import 'package:medicina_app/servicios/historial_servicio.dart';
-import 'package:medicina_app/servicios/servicio_ia.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ayudantes.dart';
 
 const _sesionIniciada = {'ajustes.bienvenida_vista': true, 'auth.sesion': 'usuario.prueba'};
 
-/// Servidor simulado: devuelve un resultado fijo o falla.
-class _ServidorFalso extends ServicioIA {
-  final ResultadoAnalisis? resultado;
-  final ErrorAnalisis? error;
-  _ServidorFalso({this.resultado, this.error}) : super('http://falso');
+const _video = VideoElegido(url: 'blob:video', nombre: 'video.mp4', tamano: 1000);
+
+/// Navegador simulado: el "video" son los cuadros de un fixture compartido,
+/// así se ejecuta el análisis real (servicio + motor) sin MediaPipe.
+class _NavegadorFalso extends NavegadorMemoria {
+  final String? fixture;
+  final FalloVideo? error;
+  _NavegadorFalso({this.fixture, this.error});
 
   @override
-  Future<ResultadoAnalisis> analizarVideo({
-    required File video,
-    required String ejercicio,
-    CancelToken? cancelar,
-    void Function(double progreso)? onProgreso,
-    Map<String, dynamic>? ajustes,
+  Future<ResultadoVideo> analizarVideo(
+    String url, {
+    required double fps,
+    required void Function(int tMs, CuadroDetectado? cuadro, Size tamano, double progreso) alCuadro,
   }) async {
-    onProgreso?.call(0.5);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    onProgreso?.call(1);
-    // Simula el tiempo de procesamiento en el servidor.
-    await Future<void>.delayed(const Duration(seconds: 1));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
     if (error != null) throw error!;
-    return resultado!;
+    final fx = jsonDecode(File('../compartido/fixtures/$fixture.json').readAsStringSync()) as Map<String, dynamic>;
+    final cuadros = fx['fotogramas'] as List;
+    const tamano = Size(720, 1280);
+    for (var i = 0; i < cuadros.length; i++) {
+      final m = cuadros[i] as Map<String, dynamic>;
+      final f = Fotograma.desdeListas(m['t_ms'] as int, m['puntos'] as List?, m['mundo'] as List?);
+      final imagen = f.imagen;
+      alCuadro(f.tMs, imagen == null ? null : CuadroDetectado(imagen, f.mundo), tamano, (i + 1) / cuadros.length);
+      if (i % 20 == 0) await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return ResultadoVideo(ancho: 720, alto: 1280, duracionMs: (cuadros.last as Map)['t_ms'] as int);
   }
 }
 
-Future<ProviderContainer> _montarConServidor(WidgetTester tester, ServicioIA servidor) async {
+Future<ProviderContainer> _montarConNavegador(
+  WidgetTester tester,
+  Navegador navegador, {
+  AdjuntosMemoria? adjuntos,
+}) async {
   SharedPreferences.setMockInitialValues(_sesionIniciada);
   final prefs = await SharedPreferences.getInstance();
   final contenedor = ProviderContainer(
@@ -52,8 +64,8 @@ Future<ProviderContainer> _montarConServidor(WidgetTester tester, ServicioIA ser
       especificacionProvider.overrideWithValue(cargarEspecificacion()),
       historialServicioProvider.overrideWithValue(HistorialMemoria()),
       evaluacionesServicioProvider.overrideWithValue(EvaluacionesMemoria()),
-      adjuntosServicioProvider.overrideWithValue(AdjuntosMemoria()),
-      servicioIAProvider.overrideWithValue(servidor),
+      adjuntosServicioProvider.overrideWithValue(adjuntos ?? AdjuntosMemoria()),
+      navegadorProvider.overrideWithValue(navegador),
     ],
   );
   addTearDown(contenedor.dispose);
@@ -120,35 +132,48 @@ void main() {
     expect(find.text('Elige un video para continuar'), findsOneWidget);
   });
 
-  testWidgets('análisis de video sin servidor muestra el error y la ayuda', (tester) async {
-    final c = await _montarConServidor(
+  testWidgets('análisis de video que falla muestra el error y la ayuda', (tester) async {
+    final c = await _montarConNavegador(
       tester,
-      _ServidorFalso(error: const ErrorAnalisis(TipoErrorAnalisis.sinConexion, 'No se pudo conectar')),
+      _NavegadorFalso(error: const FalloVideo('El video no tiene imagen o está vacío.')),
     );
     c
         .read(routerProvider)
         .push(
           Rutas.analizando,
-          extra: SolicitudAnalisis(video: File('video.mp4'), ejercicio: 'sentadilla'),
+          extra: const SolicitudAnalisis(video: _video, ejercicio: 'sentadilla'),
         );
     await avanzar(tester, 12);
-    expect(find.text('Sin conexión con el servidor'), findsOneWidget);
-    expect(find.text('Configurar servidor'), findsOneWidget);
+    expect(find.text('No pudimos analizar el video'), findsOneWidget);
+    expect(find.text('El video no tiene imagen o está vacío.'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
   });
 
-  testWidgets('análisis de video exitoso guarda la sesión y abre el resultado', (tester) async {
-    final r = resultadoDeFixture(cargarEspecificacion(), 'press_extension_incompleta');
-    final c = await _montarConServidor(tester, _ServidorFalso(resultado: r));
+  testWidgets('análisis de video en el navegador guarda la sesión, el esqueleto y abre el resultado', (tester) async {
+    final adjuntos = AdjuntosMemoria();
+    final c = await _montarConNavegador(
+      tester,
+      _NavegadorFalso(fixture: 'press_extension_incompleta'),
+      adjuntos: adjuntos,
+    );
     c
         .read(routerProvider)
         .push(
           Rutas.analizando,
-          extra: SolicitudAnalisis(video: File('video.mp4'), ejercicio: 'press_hombros_sentado'),
+          extra: const SolicitudAnalisis(video: _video, ejercicio: 'press_hombros_sentado'),
         );
     await avanzar(tester, 3);
-    expect(find.text('Analizando tu técnica'), findsOneWidget);
-    await avanzar(tester, 12);
+    expect(find.text('Preparando el detector'), findsOneWidget);
+    await avanzar(tester, 20);
     expect(find.text('Tu resultado'), findsOneWidget);
-    expect(c.read(historialProvider).value?.length, 1);
+    final sesiones = c.read(historialProvider).value!;
+    expect(sesiones.length, 1);
+    expect(sesiones.first.resultado.ejercicio, 'press_hombros_sentado');
+    expect(sesiones.first.resultado.numeroRepeticiones, greaterThan(0));
+    expect(
+      adjuntos.esqueletos.containsKey(sesiones.first.id),
+      isTrue,
+      reason: 'el esqueleto se guarda para la revisión',
+    );
   });
 }

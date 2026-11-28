@@ -1,68 +1,91 @@
-# App Flutter — Proyecto Movimiento
+# App web — Proyecto Movimiento
 
-App para Android e iOS. La guía general del proyecto está en el [README principal](../README.md).
+App web (Flutter web) que funciona en el navegador del teléfono o del computador y se puede instalar
+como app (PWA). La guía general del proyecto está en el [README principal](../README.md).
 
 ## Requisitos
 
 - Flutter 3.44+ (probado con 3.47.6) · Dart 3.12+
-- Android 7.0 (API 24)+ · iOS 15.5+ (requisito de ML Kit)
-- Para el tiempo real: dispositivo con cámara (en iOS se recomienda un iPhone real)
+- Navegador: Chrome o Edge (computador y Android), Safari 16.4+ (iPhone, iPad y Mac), Firefox.
+- La cámara solo se abre en **https://** o en `localhost` (exigencia de los navegadores).
 
 ```bash
 flutter pub get
-flutter run                                              # servidor por defecto: 10.0.2.2 / localhost
-flutter run --dart-define=API_URL=http://192.168.1.50:8000
+flutter run -d chrome                                    # desarrollo
+flutter build web --release --no-web-resources-cdn       # versión para publicar → build/web
 ```
 
-En iOS, la primera vez: `cd ios && pod install` (el `Podfile` ya fija iOS 15.5).
+`--no-web-resources-cdn` incluye el motor gráfico de Flutter en la compilación, así la app no depende de
+servidores externos y funciona sin conexión después de la primera visita.
+
+Para probar la compilación en este computador:
+
+```bash
+cd build/web && python -m http.server 8080               # abrir http://localhost:8080
+```
+
+### Publicar
+
+`build/web` es un sitio estático: sirve cualquier hosting con HTTPS (GitHub Pages, Netlify, Vercel,
+Firebase Hosting, un servidor propio). Si se publica en una subcarpeta, compilar con
+`--base-href /subcarpeta/`. No hace falta backend: todo el análisis ocurre en el navegador.
+
+Para probar con un teléfono en la misma red Wi-Fi hace falta HTTPS (la cámara no abre en `http://` con
+una IP); la forma más simple es publicar en un hosting o usar un túnel HTTPS.
+
+## Cómo funciona en el navegador
+
+```
+web/plataforma.js         puente con el navegador:
+  ├─ poseWeb              cámara (getUserMedia) + MediaPipe Pose Landmarker (en vivo y sobre videos)
+  ├─ almacenWeb           IndexedDB: historial, evaluaciones, esqueletos y copias de los videos
+  └─ archivosWeb          entrega de archivos (descarga en computador, menú compartir en teléfono)
+web/pose/                 MediaPipe Tasks Vision 1.2.3 (JS + WASM) y modelos lite/full (~30 MB)
+web/sw.js                 service worker: uso sin conexión (el modelo queda guardado tras la 1ª visita)
+lib/plataforma/           interfaz Dart (Navegador) + implementación web (dart:js_interop) y en memoria
+                          (pruebas en la VM)
+```
+
+- **Detección de pose:** MediaPipe Pose Landmarker (el mismo modelo `full` que usaba el servidor), en la
+  GPU del dispositivo (WebGL) o, si no hay, en la CPU (WASM). Entrega los 33 puntos en píxeles y en
+  metros (coordenadas 3D); el motor usa las 3D para los ángulos, así no dependen de la perspectiva.
+  En **Cuenta → Detección del movimiento** se elige *Preciso* (`full`, por defecto) o *Rápido* (`lite`).
+- **Tiempo real:** `CamaraPose` abre la cámara del navegador, muestra el video (como espejo si es la
+  frontal) y entrega cada cuadro analizado; `ControladorTiempoReal` maneja la serie igual que antes.
+- **Videos:** se analizan en el navegador (`AnalisisVideoServicio`): se recorre el video a 12 cuadros
+  por segundo (igual que el servidor), se pasa por el mismo motor del tiempo real y se graba el esqueleto
+  para **Revisar movimiento**. El video no se sube a ningún servidor.
+- **Datos:** IndexedDB del navegador (no hay cuenta en la nube todavía). Borrar los datos del sitio en
+  el navegador borra el historial; **Cuenta → Datos y privacidad → Exportar** guarda una copia.
+- **Pantallas anchas:** en computador la app se muestra con ancho de teléfono, centrada sobre un fondo
+  de la marca (`core/widgets/marco_web.dart`).
 
 ## Arquitectura
 
 ```
 lib/
-├── main.dart, app.dart        Arranque: preferencias + especificación + ProviderScope
+├── main.dart, app.dart        Arranque: preferencias + especificación + ProviderScope + marco web
 ├── rutas.dart                 go_router: barra inferior (inicio, entrenar, progreso, cuenta) y redirecciones
-│                              (bienvenida, sesión y configuración inicial del perfil)
-├── core/
-│   ├── config/                AppConfig (nombre, URL por defecto, aviso)
-│   ├── tema/                  Paleta clara/oscura (PaletaApp), tipografía y ThemeData
-│   ├── utils/                 Formatos en español y presentación (íconos, colores por severidad)
-│   ├── animacion/             Coreografías de los ejercicios (poses clave, ritmo y fases) y esqueleto con
-│   │                          cinemática inversa; de aquí salen las animaciones 3D (tool/animaciones/)
-│   └── widgets/               Componentes: Tarjeta, BotonPrincipal, AnilloPuntaje, IlustracionEjercicio,
-│                              LogoMovimiento, AvatarUsuario, hoja de sensaciones, aviso de logros…
-├── demo/                      Cuentas de demostración: generador de movimientos sintéticos (mismo modelo
-│                              que compartido/fixtures) que pasa por el motor, y los planes de cada cuenta
+├── core/                      Configuración, tema, utilidades, animaciones y componentes
+├── demo/                      Cuentas de demostración (movimientos sintéticos que pasan por el motor)
 ├── estado/proveedores.dart    Riverpod: ajustes, sesión, historial, evaluaciones, rutinas, objetivos, logros
-├── modelos/                   Usuario (perfil completo), Sesion (+sensaciones, rutina), Rutina y
-│                              PlanSesionGuiada, EvaluacionFuncional (STS 30 s, rango articular),
-│                              EsqueletoGrabado, logros y recomendaciones (reglas puras, con pruebas)
+├── modelos/                   Usuario, Sesion, Rutina, EvaluacionFuncional, EsqueletoGrabado, logros…
 ├── motor/                     Motor de análisis (port 1:1 de servidor/motor, Dart puro) + objetivos personales
-├── servicios/                 Auth (demo local), historial, evaluaciones y adjuntos (archivos), API (dio),
-│                              voz (TTS), exportación JSON y reporte PDF
+├── plataforma/                Navegador: cámara, detección de pose, IndexedDB y archivos
+├── servicios/                 Auth (local), historial, evaluaciones y adjuntos (IndexedDB), análisis de
+│                              video en el navegador, voz (Web Speech), exportación JSON y reporte PDF
 └── pantallas/
     ├── inicio, entrenar, progreso, cuenta   pestañas
-    ├── tiempo_real/           CamaraPose (cámara + ML Kit, reutilizable), ControladorTiempoReal (serie),
-    │                          componentes de la vista de cámara y la pantalla de entrenamiento libre
+    ├── tiempo_real/           CamaraPose (cámara + MediaPipe), ControladorTiempoReal y la vista de cámara
+    ├── analizando/            análisis de un video en el navegador
     ├── rutinas/               lista, detalle, editor, sesión guiada y resumen
-    ├── evaluaciones/          prueba de 30 s, goniómetro (controlador + pantalla) y panel
+    ├── evaluaciones/          prueba de 30 s, goniómetro y panel
     ├── revision/              repetición del esqueleto o video con el esqueleto encima
-    └── cuenta/                perfil (y configuración inicial), logros, datos y privacidad
+    └── cuenta/                perfil, logros, datos y privacidad
 ```
 
-- **Estado:** Riverpod 3 (`Notifier`/`AsyncNotifier`), sin generación de código.
-- **Datos:** `RepositorioAuth` y `HistorialServicio` son interfaces; hoy hay implementaciones locales y
-  luego se agregan las remotas sin cambiar pantallas.
-- **Tiempo real:** `CamaraPose` abre la cámara y entrega cada cuadro con los 33 puntos de ML Kit;
-  `ControladorTiempoReal` maneja una serie (encuadre, cuenta regresiva, motor, avisos, fin por objetivo o
-  por tiempo) y graba el esqueleto. La misma cámara se reutiliza entre series (rutinas) y en la prueba de
-  30 s; el goniómetro usa su propio controlador. El resultado tiene el mismo formato que la API, así la
-  pantalla de resultados es una sola.
-- **Objetivos personales:** `Especificacion.conAjustes` aplica los umbrales del usuario en vivo; para
-  video se envían al servidor en el campo `ajustes` (mismo formato y misma prueba de equivalencia).
 - **Especificación:** `assets/especificacion/ejercicios.json` es copia exacta de
-  `../compartido/ejercicios.json` (un test verifica que sean iguales). Si cambias umbrales, edita la
-  compartida y cópiala:
+  `../compartido/ejercicios.json` (un test verifica que sean iguales):
 
   ```bash
   cp ../compartido/ejercicios.json assets/especificacion/ejercicios.json
@@ -70,39 +93,38 @@ lib/
 
 ## Animaciones de los ejercicios
 
-Cada ejercicio es una animación 3D renderizada en Blender (WebP animado con fondo transparente en
-`assets/animaciones/`, ~850 KB cada una, en versión mujer y hombre). Las poses salen de
-`lib/core/animacion/coreografias.dart`, las mismas que usa la app para mostrar la fase ("Bajando",
-"Subiendo"), así el indicador queda sincronizado con el video. `IlustracionEjercicio` reproduce el WebP
-cuadro a cuadro (pausa y cámara lenta) y usa una imagen fija en las miniaturas.
-
-Cómo regenerarlas, cambiar el personaje o agregar un ejercicio: [tool/animaciones/README.md](tool/animaciones/README.md).
+Cada ejercicio es una animación 3D renderizada en Blender (WebP animado en `assets/animaciones/`, en
+versión mujer y hombre). Cómo regenerarlas: [tool/animaciones/README.md](tool/animaciones/README.md).
 
 ## Ícono
 
-El ícono es el mismo logo que se dibuja en la app (`core/widgets/logo.dart`). Para regenerarlo:
+El ícono es el mismo logo que se dibuja en la app (`core/widgets/logo.dart`):
 
 ```bash
 flutter test test_capturas/icono_test.dart --update-goldens   # tool/icono/*.png a 1024 px
-python tool/generar_iconos.py                                 # Android (adaptable) e iOS; requiere Pillow
+python tool/generar_iconos.py                                 # íconos web (pestaña, instalación, iOS)
 ```
 
 ## Pruebas
 
 ```bash
 flutter analyze
-flutter test                                  # motor, modelos, servicios, datos demo y flujos (95)
+flutter test                                  # motor, modelos, servicios, datos demo y flujos (97)
 flutter test test_capturas --update-goldens   # regenera ../docs/capturas
 ```
 
-`test/motor/controlador_test.dart` alimenta el controlador de tiempo real con los fotogramas de los
-fixtures (sin cámara) y verifica encuadre, conteo y fin de serie.
+Las pruebas corren en la VM de Dart con `NavegadorMemoria` (sin cámara ni MediaPipe).
+`test/pantallas/mas_flujos_test.dart` simula un video con los fotogramas de un fixture y ejecuta el
+análisis real (servicio + motor) hasta guardar la sesión.
 
-`test/motor/motor_test.dart` ejecuta el motor sobre `../compartido/fixtures/` y exige el mismo resultado
-que el motor del servidor.
+### Verificado en Chrome
 
-## Pendiente de verificar en dispositivo
+Con Chrome automatizado y una cámara simulada que reproduce las animaciones 3D de la sentadilla
+(`--use-file-for-fake-video-capture`):
 
-El código compila y pasa el análisis estático y las pruebas, pero la integración nativa (cámara, ML Kit,
-permisos, voz) debe probarse en teléfonos reales: ver la Fase 1 en
-[`../docs/PLAN_IMPLEMENTACION.md`](../docs/PLAN_IMPLEMENTACION.md).
+- El modelo carga en la GPU y detecta ~32 de 33 puntos por cuadro.
+- **Entrenar en vivo:** cuenta las 6 repeticiones de la animación y guarda el resultado.
+- **Analizar video:** un webm de 10 s se analiza en ~15 s y encuentra las 3 repeticiones; la revisión
+  reproduce el video guardado en IndexedDB con el esqueleto encima.
+
+Falta probarlo con personas reales y en teléfonos (Android y iPhone).

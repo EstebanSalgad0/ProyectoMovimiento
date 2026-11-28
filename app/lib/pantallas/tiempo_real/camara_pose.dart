@@ -1,60 +1,37 @@
-import 'dart:io';
-
-import 'package:camera/camera.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
 import '../../motor/puntos.dart';
+import '../../plataforma/navegador.dart';
 
 enum EstadoCamara { iniciando, lista, sinPermiso, sinCamara, error }
 
-/// Convierte coordenadas de ML Kit (imagen) a un lienzo del tamaño de la vista
-/// previa. Compensa la rotación del sensor y el espejo de la cámara frontal
-/// (según el ejemplo oficial de google_mlkit).
-Offset aLienzo(
-  double x,
-  double y,
-  Size lienzo,
-  Size tamanoImagen,
-  InputImageRotation rotacion,
-  CameraLensDirection lente,
-) {
-  final ancho = Platform.isIOS ? tamanoImagen.width : tamanoImagen.height;
-  final alto = Platform.isIOS ? tamanoImagen.height : tamanoImagen.width;
-  switch (rotacion) {
-    case InputImageRotation.rotation90deg:
-      return Offset(x * lienzo.width / ancho, y * lienzo.height / alto);
-    case InputImageRotation.rotation270deg:
-      return Offset(lienzo.width - x * lienzo.width / ancho, y * lienzo.height / alto);
-    case InputImageRotation.rotation0deg:
-    case InputImageRotation.rotation180deg:
-      final px = x * lienzo.width / tamanoImagen.width;
-      return Offset(
-        lente == CameraLensDirection.back ? px : lienzo.width - px,
-        y * lienzo.height / tamanoImagen.height,
-      );
-  }
+/// Convierte coordenadas de la imagen (píxeles) a un lienzo con la misma
+/// relación de aspecto que la imagen. Con la cámara frontal la vista previa se
+/// muestra como un espejo, así que el esqueleto también se refleja.
+Offset aLienzo(double x, double y, Size lienzo, Size tamanoImagen, bool espejo) {
+  final px = x * lienzo.width / tamanoImagen.width;
+  return Offset(espejo ? lienzo.width - px : px, y * lienzo.height / tamanoImagen.height);
 }
 
-/// Cámara + detección de pose con ML Kit, en el teléfono. Se puede compartir
-/// entre varias series (rutinas guiadas) sin volver a abrir la cámara.
+/// Cámara + detección de pose con MediaPipe, en el navegador (no se envían
+/// imágenes a ningún servidor). Se puede compartir entre varias series
+/// (rutinas guiadas) sin volver a abrir la cámara.
 class CamaraPose extends ChangeNotifier {
   final bool preferirFrontal;
+  final ModeloPose modelo;
+  final Navegador _navegador;
 
   /// Se llama con cada cuadro analizado (con o sin persona).
   void Function(Fotograma fotograma)? alFotograma;
 
-  CamaraPose({required this.preferirFrontal});
+  CamaraPose({required this.preferirFrontal, this.modelo = ModeloPose.preciso, Navegador? fuente})
+    : _navegador = fuente ?? navegador;
 
-  CameraController? camara;
-  CameraDescription? _descripcion;
-  List<CameraDescription> _camaras = const [];
-  final PoseDetector _detector = PoseDetector(
-    options: PoseDetectorOptions(mode: PoseDetectionMode.stream, model: PoseDetectionModel.base),
-  );
-  bool _procesando = false;
+  CamaraNavegador? _camara;
+  bool? _frontalActual;
+  int _numCamaras = 0;
   bool _cerrado = false;
+  int _apertura = 0;
   final Stopwatch _base = Stopwatch()..start();
   int _ultimoTMs = -1;
 
@@ -62,21 +39,36 @@ class CamaraPose extends ChangeNotifier {
   String? mensajeError;
   List<Punto>? puntos;
   Size? tamanoImagen;
-  InputImageRotation rotacion = InputImageRotation.rotation0deg;
-  CameraLensDirection lente = CameraLensDirection.front;
+
+  /// "GPU" o "CPU", según dónde corre el detector.
+  String? delegado;
 
   /// Cuadros analizados por segundo (promedio móvil), útil para diagnosticar
-  /// el rendimiento en cada teléfono.
+  /// el rendimiento en cada equipo.
   double cuadrosPorSegundo = 0;
 
-  bool get puedeCambiarCamara => _camaras.length > 1;
-  bool get lista => estado == EstadoCamara.lista && camara != null;
+  bool get puedeCambiarCamara => _numCamaras > 1;
+  bool get lista => estado == EstadoCamara.lista && _camara != null;
 
-  /// Relación de aspecto (ancho/alto) de la vista previa en vertical.
+  /// La cámara está abierta y hay vista previa.
+  bool get abierta => _camara != null;
+
+  /// Vista previa: con la cámara frontal se ve como un espejo.
+  bool get espejo => _camara?.espejo ?? preferirFrontal;
+
+  /// Relación de aspecto (ancho/alto) de la imagen de la cámara.
   double get aspecto {
-    final t = camara?.value.previewSize;
-    return t == null ? 9 / 16 : t.height / t.width;
+    final c = _camara;
+    return c == null || c.alto == 0 ? 9 / 16 : c.ancho / c.alto;
   }
+
+  /// Tamaño de la imagen de la cámara en píxeles.
+  Size? get tamanoVista {
+    final c = _camara;
+    return c == null || c.alto == 0 ? null : Size(c.ancho.toDouble(), c.alto.toDouble());
+  }
+
+  Widget? vistaPrevia() => _camara?.vista();
 
   void _notificar() {
     if (!_cerrado) notifyListeners();
@@ -86,176 +78,110 @@ class CamaraPose extends ChangeNotifier {
     estado = EstadoCamara.iniciando;
     mensajeError = null;
     _notificar();
-    try {
-      _camaras = await availableCameras();
-    } on CameraException catch (e) {
-      _fallar(e);
+    if (!_navegador.soportaCamara) {
+      _fallar(
+        const FalloCamara(
+          TipoFalloCamara.noSoportada,
+          'Este navegador no permite usar la cámara. Abre la app con https:// en Chrome, Edge o Safari.',
+        ),
+      );
       return;
-    } catch (e) {
-      // Plataformas sin cámara (escritorio, pruebas) lanzan otros errores.
-      estado = EstadoCamara.sinCamara;
-      mensajeError = '$e';
-      _notificar();
+    }
+    // El modelo y la cámara se preparan a la vez.
+    final modeloListo = _navegador.prepararModelo(modelo);
+    await _abrir(preferirFrontal);
+    try {
+      delegado = await modeloListo;
+    } on FalloCamara catch (e) {
+      await pausar();
+      _fallar(e);
       return;
     }
     if (_cerrado) return;
-    if (_camaras.isEmpty) {
-      estado = EstadoCamara.sinCamara;
-      _notificar();
-      return;
-    }
-    final preferida = preferirFrontal ? CameraLensDirection.front : CameraLensDirection.back;
-    await _abrir(_camaras.firstWhere((c) => c.lensDirection == preferida, orElse: () => _camaras.first));
+    _numCamaras = await _navegador.contarCamaras();
+    _notificar();
   }
 
-  Future<void> _abrir(CameraDescription descripcion) async {
-    final anterior = camara;
-    camara = null;
+  Future<void> _abrir(bool frontal) async {
+    final apertura = ++_apertura;
+    final anterior = _camara;
+    _camara = null;
     _notificar();
-    await _cerrarCamara(anterior);
-
-    final c = CameraController(
-      descripcion,
-      ResolutionPreset.medium,
-      enableAudio: false,
-      imageFormatGroup: Platform.isAndroid ? ImageFormatGroup.nv21 : ImageFormatGroup.bgra8888,
-    );
+    anterior?.cerrar();
     try {
-      await c.initialize();
-      if (_cerrado) {
-        await c.dispose();
+      final c = await _navegador.abrirCamara(frontal: frontal);
+      if (_cerrado || apertura != _apertura) {
+        c.cerrar();
         return;
       }
-      await c.lockCaptureOrientation(DeviceOrientation.portraitUp);
-      _descripcion = descripcion;
-      lente = descripcion.lensDirection;
-      camara = c;
+      _camara = c;
+      _frontalActual = frontal;
       puntos = null;
-      await c.startImageStream(_procesarImagen);
+      tamanoImagen = Size(c.ancho.toDouble(), c.alto.toDouble());
+      c.iniciar(_alCuadro);
       estado = EstadoCamara.lista;
-    } on CameraException catch (e) {
-      await c.dispose();
+    } on FalloCamara catch (e) {
       _fallar(e);
       return;
     }
     _notificar();
   }
 
-  void _fallar(CameraException e) {
-    const sinPermiso = {'CameraAccessDenied', 'CameraAccessDeniedWithoutPrompt', 'CameraAccessRestricted'};
-    estado = sinPermiso.contains(e.code) ? EstadoCamara.sinPermiso : EstadoCamara.error;
-    mensajeError = e.description ?? e.code;
+  void _fallar(FalloCamara e) {
+    estado = switch (e.tipo) {
+      TipoFalloCamara.sinPermiso => EstadoCamara.sinPermiso,
+      TipoFalloCamara.sinCamara => EstadoCamara.sinCamara,
+      TipoFalloCamara.noSoportada || TipoFalloCamara.otro => EstadoCamara.error,
+    };
+    mensajeError = e.mensaje;
     _notificar();
-  }
-
-  Future<void> _cerrarCamara(CameraController? c) async {
-    if (c == null) return;
-    try {
-      if (c.value.isStreamingImages) await c.stopImageStream();
-    } catch (_) {}
-    await c.dispose();
   }
 
   Future<void> cambiarCamara() async {
     if (!puedeCambiarCamara) return;
-    final otra = _camaras.firstWhere((c) => c.lensDirection != lente, orElse: () => _camaras.first);
-    await _abrir(otra);
+    await _abrir(!(_frontalActual ?? preferirFrontal));
   }
 
-  /// Libera la cámara (app en segundo plano o al terminar).
+  /// Libera la cámara (pestaña en segundo plano o al terminar).
   Future<void> pausar() async {
-    final c = camara;
-    camara = null;
+    _apertura++;
+    final c = _camara;
+    _camara = null;
     _notificar();
-    await _cerrarCamara(c);
+    c?.cerrar();
   }
 
   Future<void> reanudar() async {
-    final d = _descripcion;
-    if (_cerrado || d == null || camara != null) return;
-    await _abrir(d);
+    if (_cerrado || _camara != null || estado != EstadoCamara.lista) return;
+    await _abrir(_frontalActual ?? preferirFrontal);
   }
 
-  InputImage? _aInputImage(CameraImage imagen) {
-    final c = camara;
-    final d = _descripcion;
-    if (c == null || d == null) return null;
-    const orientaciones = {
-      DeviceOrientation.portraitUp: 0,
-      DeviceOrientation.landscapeLeft: 90,
-      DeviceOrientation.portraitDown: 180,
-      DeviceOrientation.landscapeRight: 270,
-    };
-    InputImageRotation? rot;
-    if (Platform.isIOS) {
-      rot = InputImageRotationValue.fromRawValue(d.sensorOrientation);
+  void _alCuadro(CuadroDetectado? cuadro) {
+    if (_cerrado) return;
+    var tMs = _base.elapsedMilliseconds;
+    if (tMs <= _ultimoTMs) tMs = _ultimoTMs + 1;
+    if (_ultimoTMs > 0) {
+      final instantaneo = 1000 / (tMs - _ultimoTMs);
+      cuadrosPorSegundo = cuadrosPorSegundo == 0 ? instantaneo : cuadrosPorSegundo * 0.9 + instantaneo * 0.1;
+    }
+    _ultimoTMs = tMs;
+    final c = _camara;
+    if (c != null) tamanoImagen = Size(c.ancho.toDouble(), c.alto.toDouble());
+
+    final Fotograma fotograma;
+    if (cuadro == null) {
+      puntos = null;
+      fotograma = Fotograma(tMs);
     } else {
-      var compensacion = orientaciones[c.value.deviceOrientation];
-      if (compensacion == null) return null;
-      compensacion = d.lensDirection == CameraLensDirection.front
-          ? (d.sensorOrientation + compensacion) % 360
-          : (d.sensorOrientation - compensacion + 360) % 360;
-      rot = InputImageRotationValue.fromRawValue(compensacion);
+      puntos = cuadro.imagen;
+      fotograma = cuadro.fotograma(tMs);
     }
-    if (rot == null) return null;
-    final formato = InputImageFormatValue.fromRawValue(imagen.format.raw as int);
-    if (formato == null ||
-        (Platform.isAndroid && formato != InputImageFormat.nv21) ||
-        (Platform.isIOS && formato != InputImageFormat.bgra8888)) {
-      return null;
-    }
-    if (imagen.planes.length != 1) return null;
-    final plano = imagen.planes.first;
-    rotacion = rot;
-    return InputImage.fromBytes(
-      bytes: plano.bytes,
-      metadata: InputImageMetadata(
-        size: Size(imagen.width.toDouble(), imagen.height.toDouble()),
-        rotation: rot,
-        format: formato,
-        bytesPerRow: plano.bytesPerRow,
-      ),
-    );
-  }
-
-  Future<void> _procesarImagen(CameraImage imagen) async {
-    // Si el detector sigue ocupado se descarta el cuadro: siempre se analiza el más reciente.
-    if (_procesando || _cerrado) return;
-    _procesando = true;
     try {
-      final entrada = _aInputImage(imagen);
-      if (entrada == null) return;
-      final poses = await _detector.processImage(entrada);
-      if (_cerrado) return;
-      var tMs = _base.elapsedMilliseconds;
-      if (tMs <= _ultimoTMs) tMs = _ultimoTMs + 1;
-      if (_ultimoTMs > 0) {
-        final instantaneo = 1000 / (tMs - _ultimoTMs);
-        cuadrosPorSegundo = cuadrosPorSegundo == 0 ? instantaneo : cuadrosPorSegundo * 0.9 + instantaneo * 0.1;
-      }
-      _ultimoTMs = tMs;
-      tamanoImagen = Size(imagen.width.toDouble(), imagen.height.toDouble());
-
-      Fotograma fotograma;
-      if (poses.isEmpty) {
-        puntos = null;
-        fotograma = Fotograma(tMs);
-      } else {
-        final marcas = poses.first.landmarks;
-        final lista = List<Punto>.generate(numPuntos, (i) {
-          final m = marcas[PoseLandmarkType.values[i]];
-          return m == null ? Punto.ausente : Punto(m.x, m.y, m.z, m.likelihood);
-        });
-        puntos = lista;
-        fotograma = Fotograma(tMs, imagen: lista);
-      }
       alFotograma?.call(fotograma);
-      _notificar();
     } catch (e) {
-      debugPrint('Error de detección: $e');
-    } finally {
-      _procesando = false;
+      debugPrint('Error al procesar el cuadro: $e');
     }
+    _notificar();
   }
 
   /// Puntos actuales en coordenadas de pantalla normalizadas (0–1), para
@@ -264,16 +190,16 @@ class CamaraPose extends ChangeNotifier {
     final p = puntos, t = tamanoImagen;
     if (p == null || t == null) return null;
     const lienzo = Size(1, 1);
-    return {for (final i in indices) i: (aLienzo(p[i].x, p[i].y, lienzo, t, rotacion, lente), p[i].v)};
+    return {for (final i in indices) i: (aLienzo(p[i].x, p[i].y, lienzo, t, espejo), p[i].v)};
   }
 
   @override
   void dispose() {
     _cerrado = true;
-    final c = camara;
-    camara = null;
-    _cerrarCamara(c);
-    _detector.close();
+    _apertura++;
+    final c = _camara;
+    _camara = null;
+    c?.cerrar();
     super.dispose();
   }
 }

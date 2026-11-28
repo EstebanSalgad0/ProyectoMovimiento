@@ -67,7 +67,7 @@ class _SesionGuiadaPantallaState extends ConsumerState<SesionGuiadaPantalla>
     final paso = plan.actual;
     final ajustes = ref.read(ajustesProvider);
     final voz = ref.read(vozProvider)..cambiarVelocidad(ajustes.velocidadVoz);
-    final camara = CamaraPose(preferirFrontal: ajustes.camaraFrontal);
+    final camara = CamaraPose(preferirFrontal: ajustes.camaraFrontal, modelo: ajustes.modeloPose);
     final ctrl = ControladorTiempoReal(
       camara: camara,
       spec: _spec,

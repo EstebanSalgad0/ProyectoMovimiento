@@ -1,11 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
-
-import 'package:path_provider/path_provider.dart';
 
 import '../modelos/sesion.dart';
+import '../plataforma/navegador.dart';
 
-/// Contrato del historial de sesiones. Hoy se guarda en el teléfono; en la fase
+/// Contrato del historial de sesiones. Hoy se guarda en el navegador; en la fase
 /// de backend se agrega sincronización con el servidor (ver plan).
 abstract class HistorialServicio {
   Future<List<Sesion>> obtener(String usuario);
@@ -19,26 +17,23 @@ abstract class HistorialServicio {
   Future<void> borrarTodo(String usuario);
 }
 
-/// Historial en un archivo JSON por usuario (mismo archivo que usaba la app v1,
-/// por lo que las sesiones anteriores se conservan).
-class HistorialArchivo implements HistorialServicio {
-  static String normalizarUsuario(String usuario) {
-    final limpio = usuario.trim().toLowerCase();
-    return limpio.isEmpty ? 'anonimo' : limpio.replaceAll(RegExp(r'[^a-z0-9._-]+'), '_');
-  }
+String normalizarUsuario(String usuario) {
+  final limpio = usuario.trim().toLowerCase();
+  return limpio.isEmpty ? 'anonimo' : limpio.replaceAll(RegExp(r'[^a-z0-9._-]+'), '_');
+}
 
-  Future<File> _archivo(String usuario) async {
-    final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}${Platform.pathSeparator}historial_${normalizarUsuario(usuario)}.json');
-  }
+/// Historial en el almacenamiento del navegador (IndexedDB): un JSON por usuario.
+class HistorialNavegador implements HistorialServicio {
+  final Navegador _nav;
+  HistorialNavegador(this._nav);
+
+  static String clave(String usuario) => 'historial/${normalizarUsuario(usuario)}';
 
   @override
   Future<List<Sesion>> obtener(String usuario) async {
     try {
-      final archivo = await _archivo(usuario);
-      if (!await archivo.exists()) return [];
-      final contenido = await archivo.readAsString();
-      if (contenido.trim().isEmpty) return [];
+      final contenido = await _nav.leerTexto(clave(usuario));
+      if (contenido == null || contenido.trim().isEmpty) return [];
       final datos = jsonDecode(contenido);
       if (datos is! List) return [];
       final sesiones = <Sesion>[];
@@ -56,13 +51,9 @@ class HistorialArchivo implements HistorialServicio {
     }
   }
 
-  Future<void> _escribir(String usuario, List<Sesion> sesiones) async {
-    final archivo = await _archivo(usuario);
-    // Escritura atómica: primero a un temporal y luego se reemplaza.
-    final temporal = File('${archivo.path}.tmp');
-    await temporal.writeAsString(jsonEncode([for (final s in sesiones) s.toJson()]), flush: true);
-    await temporal.rename(archivo.path);
-  }
+  // IndexedDB escribe cada valor de forma atómica (transacción).
+  Future<void> _escribir(String usuario, List<Sesion> sesiones) =>
+      _nav.escribirTexto(clave(usuario), jsonEncode([for (final s in sesiones) s.toJson()]));
 
   @override
   Future<void> guardar(Sesion sesion) async {
@@ -84,10 +75,7 @@ class HistorialArchivo implements HistorialServicio {
   }
 
   @override
-  Future<void> borrarTodo(String usuario) async {
-    final archivo = await _archivo(usuario);
-    if (await archivo.exists()) await archivo.delete();
-  }
+  Future<void> borrarTodo(String usuario) => _nav.borrar(clave(usuario));
 }
 
 /// Implementación en memoria (tests y modo demostración).

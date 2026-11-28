@@ -46,6 +46,8 @@ class _CelebradorLogrosState extends ConsumerState<CelebradorLogros> {
     mensajero.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 5),
+        // Con botón, Flutter deja el aviso fijo si no se indica lo contrario.
+        persist: false,
         content: Row(
           children: [
             TweenAnimationBuilder<double>(

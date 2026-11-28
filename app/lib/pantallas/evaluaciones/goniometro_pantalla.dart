@@ -1,11 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 
 import '../../core/tema/colores.dart';
 import '../../core/tema/tipografia.dart';
@@ -43,7 +41,7 @@ class _GoniometroPantallaState extends ConsumerState<GoniometroPantalla>
   void initState() {
     super.initState();
     final ajustes = ref.read(ajustesProvider);
-    _camara = CamaraPose(preferirFrontal: ajustes.camaraFrontal);
+    _camara = CamaraPose(preferirFrontal: ajustes.camaraFrontal, modelo: ajustes.modeloPose);
     _ctrl = ControladorGoniometro(
       camara: _camara,
       articulacion: widget.articulacionInicial ?? Articulacion.hombro,
@@ -109,8 +107,7 @@ class _GoniometroPantallaState extends ConsumerState<GoniometroPantalla>
                           puntos: _camara.puntos!,
                           indices: (a, b, c),
                           tamanoImagen: _camara.tamanoImagen!,
-                          rotacion: _camara.rotacion,
-                          lente: _camara.lente,
+                          espejo: _camara.espejo,
                           valor: _ctrl.valor,
                           color: PaletaApp.oscuro.acento,
                         ),
@@ -168,7 +165,7 @@ class _Panel extends StatelessWidget {
         if (!ctrl.visible)
           BannerAviso(
             titulo: 'No se ve ${ctrl.articulacion.conArticulo(ctrl.lado)}',
-            detalle: 'Ubica el teléfono de costado y aléjate hasta que se vea la articulación completa.',
+            detalle: 'Ubica la cámara de costado y aléjate hasta que se vea la articulación completa.',
             severidad: Severidad.info,
           ),
         const Spacer(),
@@ -336,8 +333,7 @@ class _PintorAngulo extends CustomPainter {
   final List<Punto> puntos;
   final (int, int, int) indices;
   final Size tamanoImagen;
-  final InputImageRotation rotacion;
-  final CameraLensDirection lente;
+  final bool espejo;
   final double? valor;
   final Color color;
 
@@ -345,8 +341,7 @@ class _PintorAngulo extends CustomPainter {
     required this.puntos,
     required this.indices,
     required this.tamanoImagen,
-    required this.rotacion,
-    required this.lente,
+    required this.espejo,
     required this.valor,
     required this.color,
   });
@@ -355,7 +350,7 @@ class _PintorAngulo extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final (ia, ib, ic) = indices;
     if (valor == null) return;
-    Offset o(int i) => aLienzo(puntos[i].x, puntos[i].y, size, tamanoImagen, rotacion, lente);
+    Offset o(int i) => aLienzo(puntos[i].x, puntos[i].y, size, tamanoImagen, espejo);
     final a = o(ia), b = o(ib), c = o(ic);
     final linea = Paint()
       ..color = color

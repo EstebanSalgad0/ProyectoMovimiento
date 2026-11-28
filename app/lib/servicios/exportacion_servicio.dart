@@ -1,11 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:share_plus/share_plus.dart';
 
 import '../core/config/app_config.dart';
 import '../modelos/evaluacion.dart';
@@ -15,6 +12,7 @@ import '../modelos/rutina.dart';
 import '../modelos/sesion.dart';
 import '../modelos/usuario.dart';
 import '../motor/especificacion.dart';
+import '../plataforma/navegador.dart';
 
 /// Exporta los datos del usuario (JSON) y genera un reporte en PDF para
 /// compartir con un profesional de la salud.
@@ -41,22 +39,14 @@ class ExportacionServicio {
     'objetivos': ajustesAJson(objetivos),
   };
 
-  static Future<File> guardarTemporal(String nombre, List<int> bytes) async {
-    final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/$nombre');
-    await f.writeAsBytes(bytes, flush: true);
-    return f;
-  }
-
-  static Future<void> compartir(File archivo, {required String asunto, String? tipo}) async {
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(archivo.path, mimeType: tipo)],
-        subject: asunto,
-        title: asunto,
-      ),
-    );
-  }
+  /// Descarga el archivo (computador) o abre el menú de compartir (teléfono).
+  static Future<void> entregar(
+    Navegador nav,
+    String nombre,
+    List<int> bytes, {
+    required String asunto,
+    required String tipo,
+  }) => nav.entregarArchivo(nombre, Uint8List.fromList(bytes), tipo: tipo, titulo: asunto);
 
   static String marcaFecha(DateTime f) =>
       '${f.year}${f.month.toString().padLeft(2, '0')}${f.day.toString().padLeft(2, '0')}';

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +14,7 @@ import '../../core/widgets/ilustracion_ejercicio.dart';
 import '../../core/widgets/tarjeta.dart';
 import '../../estado/proveedores.dart';
 import '../../rutas.dart';
+import '../../servicios/adjuntos_servicio.dart';
 import '../analizando/analizando_pantalla.dart';
 import '../ejercicios/selector_ejercicio.dart';
 
@@ -31,7 +30,7 @@ class PreparacionPantalla extends ConsumerStatefulWidget {
 
 class _PreparacionPantallaState extends ConsumerState<PreparacionPantalla> {
   late String _ejercicio;
-  File? _video;
+  VideoElegido? _video;
   VideoPlayerController? _reproductor;
   int? _tamano;
 
@@ -52,11 +51,13 @@ class _PreparacionPantallaState extends ConsumerState<PreparacionPantalla> {
     try {
       final archivo = await ImagePicker().pickVideo(source: fuente, maxDuration: AppConfig.duracionMaximaVideo);
       if (archivo == null) return;
-      final video = File(archivo.path);
-      final reproductor = VideoPlayerController.file(video);
+      // En el navegador, archivo.path es una URL blob: del archivo elegido.
+      final tamano = await archivo.length();
+      final video = VideoElegido(url: archivo.path, nombre: archivo.name, tamano: tamano);
+      final reproductor = VideoPlayerController.networkUrl(Uri.parse(archivo.path));
       await reproductor.initialize();
+      await reproductor.setVolume(0);
       await reproductor.setLooping(true);
-      final tamano = await video.length();
       final anterior = _reproductor;
       setState(() {
         _video = video;

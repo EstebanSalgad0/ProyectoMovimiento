@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,11 +14,11 @@ import '../modelos/rutina.dart';
 import '../modelos/sesion.dart';
 import '../modelos/usuario.dart';
 import '../motor/especificacion.dart';
+import '../plataforma/navegador.dart';
 import '../servicios/adjuntos_servicio.dart';
 import '../servicios/auth_servicio.dart';
 import '../servicios/evaluaciones_servicio.dart';
 import '../servicios/historial_servicio.dart';
-import '../servicios/servicio_ia.dart';
 import '../servicios/voz_servicio.dart';
 
 // ----------------------------------------------------------------- base
@@ -27,9 +26,14 @@ import '../servicios/voz_servicio.dart';
 final preferenciasProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError());
 final especificacionProvider = Provider<Especificacion>((ref) => throw UnimplementedError());
 
-final historialServicioProvider = Provider<HistorialServicio>((ref) => HistorialArchivo());
-final evaluacionesServicioProvider = Provider<EvaluacionesServicio>((ref) => EvaluacionesArchivo());
-final adjuntosServicioProvider = Provider<AdjuntosServicio>((ref) => AdjuntosArchivo());
+final navegadorProvider = Provider<Navegador>((ref) => navegador);
+final historialServicioProvider = Provider<HistorialServicio>(
+  (ref) => HistorialNavegador(ref.watch(navegadorProvider)),
+);
+final evaluacionesServicioProvider = Provider<EvaluacionesServicio>(
+  (ref) => EvaluacionesNavegador(ref.watch(navegadorProvider)),
+);
+final adjuntosServicioProvider = Provider<AdjuntosServicio>((ref) => AdjuntosNavegador(ref.watch(navegadorProvider)));
 final repositorioAuthProvider = Provider<RepositorioAuth>((ref) => AuthLocal(ref.watch(preferenciasProvider)));
 final vozProvider = Provider<VozServicio>((ref) => VozServicio());
 
@@ -101,7 +105,9 @@ final sembradorDemoProvider = Provider<SembradorDemo>(SembradorDemo.new);
 // -------------------------------------------------------------- ajustes
 class Ajustes {
   final ThemeMode tema;
-  final String urlServidor;
+
+  /// Modelo de detección de pose (rápido o preciso).
+  final ModeloPose modeloPose;
   final bool voz;
   final bool camaraFrontal;
   final bool bienvenidaVista;
@@ -115,7 +121,7 @@ class Ajustes {
 
   const Ajustes({
     required this.tema,
-    required this.urlServidor,
+    this.modeloPose = ModeloPose.preciso,
     required this.voz,
     required this.camaraFrontal,
     required this.bienvenidaVista,
@@ -128,7 +134,7 @@ class Ajustes {
 
   Ajustes copyWith({
     ThemeMode? tema,
-    String? urlServidor,
+    ModeloPose? modeloPose,
     bool? voz,
     bool? camaraFrontal,
     bool? bienvenidaVista,
@@ -139,7 +145,7 @@ class Ajustes {
     bool? guardarVideos,
   }) => Ajustes(
     tema: tema ?? this.tema,
-    urlServidor: urlServidor ?? this.urlServidor,
+    modeloPose: modeloPose ?? this.modeloPose,
     voz: voz ?? this.voz,
     camaraFrontal: camaraFrontal ?? this.camaraFrontal,
     bienvenidaVista: bienvenidaVista ?? this.bienvenidaVista,
@@ -153,7 +159,7 @@ class Ajustes {
 
 class AjustesNotifier extends Notifier<Ajustes> {
   static const _kTema = 'ajustes.tema';
-  static const _kUrl = 'ajustes.url_servidor';
+  static const _kModelo = 'ajustes.modelo_pose';
   static const _kVoz = 'ajustes.voz';
   static const _kCamara = 'ajustes.camara_frontal';
   static const _kBienvenida = 'ajustes.bienvenida_vista';
@@ -170,7 +176,7 @@ class AjustesNotifier extends Notifier<Ajustes> {
     final p = ref.watch(preferenciasProvider);
     return Ajustes(
       tema: ThemeMode.values.firstWhere((m) => m.name == p.getString(_kTema), orElse: () => ThemeMode.system),
-      urlServidor: p.getString(_kUrl) ?? AppConfig.urlServidorPorDefecto,
+      modeloPose: ModeloPose.desde(p.getString(_kModelo)),
       voz: p.getBool(_kVoz) ?? true,
       camaraFrontal: p.getBool(_kCamara) ?? true,
       bienvenidaVista: p.getBool(_kBienvenida) ?? false,
@@ -187,15 +193,9 @@ class AjustesNotifier extends Notifier<Ajustes> {
     await _p.setString(_kTema, tema.name);
   }
 
-  Future<void> cambiarUrlServidor(String url) async {
-    var limpia = url.trim();
-    if (limpia.isEmpty) limpia = AppConfig.urlServidorPorDefecto;
-    if (!limpia.startsWith('http://') && !limpia.startsWith('https://')) limpia = 'http://$limpia';
-    while (limpia.endsWith('/')) {
-      limpia = limpia.substring(0, limpia.length - 1);
-    }
-    state = state.copyWith(urlServidor: limpia);
-    await _p.setString(_kUrl, limpia);
+  Future<void> cambiarModeloPose(ModeloPose modelo) async {
+    state = state.copyWith(modeloPose: modelo);
+    await _p.setString(_kModelo, modelo.name);
   }
 
   Future<void> cambiarVoz(bool activa) async {
@@ -241,10 +241,6 @@ class AjustesNotifier extends Notifier<Ajustes> {
 }
 
 final ajustesProvider = NotifierProvider<AjustesNotifier, Ajustes>(AjustesNotifier.new);
-
-final servicioIAProvider = Provider<ServicioIA>(
-  (ref) => ServicioIA(ref.watch(ajustesProvider.select((a) => a.urlServidor))),
-);
 
 // ----------------------------------------------------------------- sesión
 class AuthNotifier extends Notifier<Usuario?> {
@@ -292,7 +288,7 @@ class AuthNotifier extends Notifier<Usuario?> {
   Future<void> cambiarContrasena({required String actual, required String nueva}) =>
       _repo.cambiarContrasena(actual: actual, nueva: nueva);
 
-  /// Elimina la cuenta y todos sus datos guardados en el teléfono.
+  /// Elimina la cuenta y todos sus datos guardados en este navegador.
   Future<void> eliminarCuenta(String contrasena) async {
     final usuario = state;
     if (usuario == null) return;
@@ -358,7 +354,7 @@ class HistorialNotifier extends AsyncNotifier<List<Sesion>> {
     String? videoNombre,
     ContextoRutina? rutina,
     EsqueletoGrabado? esqueleto,
-    File? video,
+    VideoElegido? video,
   }) async {
     final usuario = ref.read(authProvider)?.usuario ?? 'anonimo';
     final adjuntos = ref.read(adjuntosServicioProvider);

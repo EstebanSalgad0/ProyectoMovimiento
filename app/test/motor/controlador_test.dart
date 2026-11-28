@@ -22,9 +22,9 @@ List<Fotograma> fotogramasDe(String nombre) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
-    // Sin plugins nativos en las pruebas: el detector y la voz no hacen nada.
+    // Sin plugins en las pruebas: la voz no hace nada.
     final mensajero = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    for (final canal in ['google_mlkit_pose_detector', 'flutter_tts']) {
+    for (final canal in ['flutter_tts']) {
       mensajero.setMockMethodCallHandler(MethodChannel(canal), (_) async => null);
     }
   });

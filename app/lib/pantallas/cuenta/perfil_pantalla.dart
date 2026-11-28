@@ -371,7 +371,7 @@ class _PerfilPantallaState extends ConsumerState<PerfilPantalla> {
                   ),
                 ),
                 Text(
-                  'Estos datos se guardan solo en este teléfono y se incluyen en los reportes que tú compartas.',
+                  'Estos datos se guardan solo en este navegador y se incluyen en los reportes que tú compartas.',
                   style: context.textos.bodySmall,
                 ),
               ],

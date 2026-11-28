@@ -1,9 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
-
-import 'package:path_provider/path_provider.dart';
 
 import '../modelos/evaluacion.dart';
+import '../plataforma/navegador.dart';
 import 'historial_servicio.dart';
 
 /// Pruebas funcionales y mediciones de rango articular del usuario.
@@ -15,19 +13,19 @@ abstract class EvaluacionesServicio {
   Future<void> borrarTodo(String usuario);
 }
 
-class EvaluacionesArchivo implements EvaluacionesServicio {
-  Future<File> _archivo(String usuario) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final nombre = 'evaluaciones_${HistorialArchivo.normalizarUsuario(usuario)}.json';
-    return File('${dir.path}${Platform.pathSeparator}$nombre');
-  }
+/// Evaluaciones en el almacenamiento del navegador: un JSON por usuario.
+class EvaluacionesNavegador implements EvaluacionesServicio {
+  final Navegador _nav;
+  EvaluacionesNavegador(this._nav);
+
+  static String clave(String usuario) => 'evaluaciones/${normalizarUsuario(usuario)}';
 
   @override
   Future<List<EvaluacionFuncional>> obtener(String usuario) async {
     try {
-      final f = await _archivo(usuario);
-      if (!await f.exists()) return [];
-      final datos = jsonDecode(await f.readAsString());
+      final contenido = await _nav.leerTexto(clave(usuario));
+      if (contenido == null || contenido.trim().isEmpty) return [];
+      final datos = jsonDecode(contenido);
       if (datos is! List) return [];
       final lista = <EvaluacionFuncional>[];
       for (final e in datos.whereType<Map>()) {
@@ -42,12 +40,8 @@ class EvaluacionesArchivo implements EvaluacionesServicio {
     }
   }
 
-  Future<void> _escribir(String usuario, List<EvaluacionFuncional> lista) async {
-    final f = await _archivo(usuario);
-    final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(jsonEncode([for (final e in lista) e.toJson()]), flush: true);
-    await tmp.rename(f.path);
-  }
+  Future<void> _escribir(String usuario, List<EvaluacionFuncional> lista) =>
+      _nav.escribirTexto(clave(usuario), jsonEncode([for (final e in lista) e.toJson()]));
 
   @override
   Future<void> guardar(EvaluacionFuncional evaluacion) async {
@@ -69,10 +63,7 @@ class EvaluacionesArchivo implements EvaluacionesServicio {
   }
 
   @override
-  Future<void> borrarTodo(String usuario) async {
-    final f = await _archivo(usuario);
-    if (await f.exists()) await f.delete();
-  }
+  Future<void> borrarTodo(String usuario) => _nav.borrar(clave(usuario));
 }
 
 class EvaluacionesMemoria implements EvaluacionesServicio {

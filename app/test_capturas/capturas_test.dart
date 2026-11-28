@@ -4,6 +4,7 @@
 //
 //   flutter test test_capturas --update-goldens
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,8 @@ import 'package:medicina_app/modelos/sesion.dart';
 import 'package:medicina_app/modelos/usuario.dart';
 import 'package:medicina_app/motor/puntos.dart';
 import 'package:medicina_app/pantallas/analizando/analizando_pantalla.dart';
+import 'package:medicina_app/plataforma/navegador.dart';
+import 'package:medicina_app/plataforma/navegador_memoria.dart';
 import 'package:medicina_app/rutas.dart';
 import 'package:medicina_app/servicios/adjuntos_servicio.dart';
 
@@ -197,6 +200,7 @@ void main() {
     Map<String, Object> prefs = _sesionIniciada,
     bool sesiones = true,
     AdjuntosMemoria? adjuntos,
+    Navegador? navegador,
   }) async {
     final c = await montarApp(
       tester,
@@ -207,6 +211,7 @@ void main() {
       sesiones: sesiones ? _sesionesDemo() : const [],
       evaluaciones: sesiones ? _evaluacionesDemo() : const [],
       adjuntos: adjuntos,
+      navegador: navegador,
     );
     // montarApp fija 430x932; para capturas se usa el tamaño de un iPhone 14 (390x844).
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -285,12 +290,15 @@ void main() {
   });
 
   testWidgets('14 analizando', (t) async {
-    final c = await montar(t);
+    final c = await montar(t, navegador: _NavegadorAnalizando());
     c
         .read(routerProvider)
         .push(
           Rutas.analizando,
-          extra: SolicitudAnalisis(video: File('no_existe.mp4'), ejercicio: 'sentadilla'),
+          extra: const SolicitudAnalisis(
+            video: VideoElegido(url: 'blob:no_existe', nombre: 'no_existe.mp4'),
+            ejercicio: 'sentadilla',
+          ),
         );
     await _capturar(t, '14_analizando');
   });
@@ -447,4 +455,17 @@ void main() {
     c.read(routerProvider).push(Rutas.logros);
     await _capturar(t, '37_demo_logros');
   });
+}
+
+/// Análisis de video detenido al 42 %, para la captura de "Analizando".
+class _NavegadorAnalizando extends NavegadorMemoria {
+  @override
+  Future<ResultadoVideo> analizarVideo(
+    String url, {
+    required double fps,
+    required void Function(int tMs, CuadroDetectado? cuadro, Size tamano, double progreso) alCuadro,
+  }) {
+    alCuadro(0, null, const Size(720, 1280), 0.42);
+    return Completer<ResultadoVideo>().future;
+  }
 }

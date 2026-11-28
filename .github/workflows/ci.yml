@@ -40,3 +40,15 @@ jobs:
       - run: flutter test
       - name: Compilar la app web
         run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir las imágenes (app web y servidor)
+        run: docker compose build web servidor
+      - name: Pruebas dentro de Docker
+        run: |
+          docker compose --profile pruebas build pruebas-app pruebas-servidor
+          docker compose --profile pruebas run --rm pruebas-app
+          docker compose --profile pruebas run --rm pruebas-servidor

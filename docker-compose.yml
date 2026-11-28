@@ -1,0 +1,71 @@
+# Proyecto Movimiento con Docker.
+#
+#   ./levantar.ps1   (Windows)  ·  ./levantar.sh  (macOS/Linux)
+#       detecta la IP de la red Wi-Fi, compila y levanta todo.
+#
+#   docker compose up -d --build                         app + servidor
+#   docker compose --profile pruebas run --rm pruebas-app
+#   docker compose --profile pruebas run --rm pruebas-servidor
+#   docker compose logs -f web                           ver qué pasa
+#   docker compose down                                  apagar
+#
+# Partes:
+#   web       app web (Flutter) servida con HTTPS por Caddy → https://localhost:8443
+#             y https://<IP_LAN>:8443 desde el celular. La detección de pose corre
+#             en el navegador de cada dispositivo (MediaPipe).
+#   servidor  API Python con el mismo motor y modelo → http://localhost:8000/docs
+#             (también en https://<host>:8443/api/…). Opcional para la app.
+#   pruebas-* pruebas automáticas de cada parte (perfil "pruebas").
+
+name: movimiento
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+      target: web
+    environment:
+      IP_LAN: ${IP_LAN:-127.0.0.1}
+      PUERTO_HTTPS: ${PUERTO_HTTPS:-8443}
+      PUERTO_HTTP: ${PUERTO_HTTP:-8080}
+    ports:
+      - "${PUERTO_HTTPS:-8443}:${PUERTO_HTTPS:-8443}"
+      - "${PUERTO_HTTP:-8080}:${PUERTO_HTTP:-8080}"
+    volumes:
+      # La autoridad de certificados se conserva: el celular no vuelve a avisar.
+      - caddy_datos:/data
+      - caddy_config:/config
+    depends_on:
+      - servidor
+    restart: unless-stopped
+
+  servidor:
+    build:
+      context: .
+      dockerfile: docker/servidor/Dockerfile
+      target: servidor
+    environment:
+      ORIGENES_CORS: ${ORIGENES_CORS:-*}
+      MAX_ANALISIS_CONCURRENTES: ${MAX_ANALISIS_CONCURRENTES:-2}
+    ports:
+      - "${PUERTO_SERVIDOR:-8000}:8000"
+    restart: unless-stopped
+
+  pruebas-app:
+    profiles: [pruebas]
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+      target: pruebas
+
+  pruebas-servidor:
+    profiles: [pruebas]
+    build:
+      context: .
+      dockerfile: docker/servidor/Dockerfile
+      target: pruebas
+
+volumes:
+  caddy_datos:
+  caddy_config:

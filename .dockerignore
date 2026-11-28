@@ -1,0 +1,17 @@
+# Solo se envía a Docker lo necesario para compilar.
+.git
+.github
+.env
+docs
+**/.dart_tool
+**/build
+**/.idea
+**/.vscode
+**/*.iml
+**/venv
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.pyc
+app/.flutter-plugins*

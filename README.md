@@ -85,6 +85,31 @@ repetición con reglas por severidad, considerando la vista de la cámara (frent
 
 ## Inicio rápido
 
+### Con Docker (recomendado)
+
+Solo requiere [Docker Desktop](https://www.docker.com/products/docker-desktop/). Levanta todo, separado
+por partes, con un comando:
+
+```powershell
+.\levantar.ps1              # Windows  (macOS/Linux: ./levantar.sh)
+```
+
+| Parte | Qué es | Dirección |
+|-------|--------|-----------|
+| `web` | App web compilada y servida con HTTPS (Caddy) | <https://localhost:8443> y `https://<IP del PC>:8443` desde el celular |
+| `servidor` | API Python con el mismo motor y modelo (opcional para la app) | <http://localhost:8000/docs> |
+| `pruebas-app`, `pruebas-servidor` | Pruebas automáticas de cada parte | `.\levantar.ps1 -Pruebas` |
+
+- El script detecta la IP del computador en la red Wi-Fi y la guarda en `.env` (ver `.env.example`).
+- **Desde el celular** (misma red Wi-Fi): la primera vez el navegador avisa que la conexión no es
+  privada porque el certificado es local; se acepta con *Configuración avanzada → Continuar*. Para
+  quitar el aviso se puede instalar el certificado raíz desde `https://<IP del PC>:8443/certificado-raiz.crt`.
+  Si no carga, revisa que el firewall de Windows permita Docker en redes privadas.
+- Apagar: `.\levantar.ps1 -Apagar`. Ver qué pasa: `docker compose logs -f web servidor`.
+- La detección de pose sigue corriendo en el navegador de cada dispositivo; Docker solo sirve la app.
+
+### Sin Docker
+
 Requiere Flutter 3.44 o superior (probado con 3.47).
 
 ```bash

@@ -3,11 +3,14 @@
 #   .\levantar.ps1            compila (si hace falta) y levanta app + servidor
 #   .\levantar.ps1 -Pruebas   corre las pruebas de la app y del servidor
 #   .\levantar.ps1 -Apagar    detiene todo
+#   .\levantar.ps1 -Validar [--demo | --modelo lite | --codigos]
+#                             mide el modelo con los videos de validacion/
 #
 # Si PowerShell no permite ejecutar scripts:
 #   powershell -ExecutionPolicy Bypass -File .\levantar.ps1
 
-param([switch]$Pruebas, [switch]$Apagar)
+param([switch]$Pruebas, [switch]$Apagar, [switch]$Validar,
+      [Parameter(ValueFromRemainingArguments = $true)][string[]]$Opciones)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -18,6 +21,13 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if ($Apagar) { docker compose down; exit $LASTEXITCODE }
+
+if ($Validar) {
+    docker compose --profile validacion build validacion
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    docker compose --profile validacion run --rm validacion @Opciones
+    exit $LASTEXITCODE
+}
 
 if ($Pruebas) {
     docker compose --profile pruebas build pruebas-app pruebas-servidor

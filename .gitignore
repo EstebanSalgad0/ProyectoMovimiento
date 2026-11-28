@@ -12,3 +12,10 @@ app/test_capturas/failures/
 
 # Docker: configuración local (IP, puertos)
 .env
+
+# Validación: los videos son personales y no se suben a GitHub
+validacion/videos/*
+!validacion/videos/.gitkeep
+validacion/.cache/
+validacion/resultados/
+validacion/demo/

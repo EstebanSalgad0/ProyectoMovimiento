@@ -16,6 +16,7 @@
 #   servidor  API Python con el mismo motor y modelo → http://localhost:8000/docs
 #             (también en https://<host>:8443/api/…). Opcional para la app.
 #   pruebas-* pruebas automáticas de cada parte (perfil "pruebas").
+#   validacion mide qué tan bien acierta el modelo con videos anotados (perfil "validacion").
 
 name: movimiento
 
@@ -65,6 +66,20 @@ services:
       context: .
       dockerfile: docker/servidor/Dockerfile
       target: pruebas
+
+  # Validación del modelo con videos anotados (ver validacion/README.md):
+  #   docker compose --profile validacion run --rm validacion [--demo | --modelo lite | --codigos]
+  validacion:
+    profiles: [validacion]
+    build:
+      context: .
+      dockerfile: docker/servidor/Dockerfile
+      target: servidor
+    entrypoint: ["python", "validar.py"]
+    volumes:
+      - ./validacion:/proyecto/validacion
+      - ./compartido:/proyecto/compartido:ro
+      - ./app/assets/animaciones:/proyecto/app/assets/animaciones:ro
 
 volumes:
   caddy_datos:

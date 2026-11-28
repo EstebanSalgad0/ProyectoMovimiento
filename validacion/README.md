@@ -1,0 +1,101 @@
+# Validación del modelo
+
+Sirve para medir con videos reales qué tan bien la app **cuenta repeticiones** y **detecta errores de
+técnica**, y para ver si una mejora del modelo o de los umbrales realmente mejora algo.
+
+```
+validacion/
+├── videos/            tus videos (no se suben a GitHub)
+├── anotaciones.csv    qué pasa en cada video (lo llenan ustedes)
+├── codigos.md         códigos de error de cada ejercicio
+└── resultados/        reportes de cada medición (ultimo_reporte.md = el más reciente)
+```
+
+## 1. Grabar
+
+Con el celular, en horizontal o vertical, videos de **10 a 40 s** (3 a 8 repeticiones).
+
+**Cuántos:** para empezar, por cada ejercicio unos **8 videos**:
+
+| Vista | Técnica correcta | Con errores típicos |
+|-------|------------------|---------------------|
+| De costado | 2 | 2 |
+| De frente | 2 | 2 |
+
+Si pueden, con **al menos 2 personas distintas** (distinta estatura, ropa y sexo). Con 6 ejercicios son
+unos 50 videos; se pueden grabar en una tarde.
+
+**Errores típicos a actuar** (uno o dos por video, exagerados pero realistas): ver `codigos.md`. Por
+ejemplo, en la sentadilla: no bajar lo suficiente (`SQ_PROFUNDIDAD`), rodillas hacia adentro de frente
+(`SQ_VALGO`) o el tronco muy inclinado de costado (`SQ_TRONCO`).
+
+**Condiciones difíciles** (opcional, para saber dónde falla): algunos videos con poca luz, lejos de la
+cámara, ropa del color del fondo o contraluz. Se anotan en la columna `condiciones`.
+
+**Encuadre normal:** cámara a la altura de la cadera, a unos 2,5 m, con todo el cuerpo a la vista.
+
+**Nombres:** sin espacios ni tildes, por ejemplo `sentadilla_costado_correcta_p1_01.mp4`.
+
+## 2. Anotar
+
+Copia los videos a `validacion/videos/` y agrega una fila por video en `anotaciones.csv` (se puede
+editar con Excel o Google Sheets; separado por coma o por punto y coma):
+
+| Columna | Qué poner | Ejemplo |
+|---------|-----------|---------|
+| `archivo` | Nombre del video | `sentadilla_costado_correcta_p1_01.mp4` |
+| `ejercicio` | `sentadilla`, `zancada`, `curl_biceps_sentado`, `press_hombros_sentado`, `elevacion_lateral` o `sentarse_pararse` | `sentadilla` |
+| `vista` | `lateral` (de costado) o `frontal` (de frente) | `lateral` |
+| `repeticiones` | Repeticiones **completas** que hay en el video, contadas a mano | `5` |
+| `errores` | Códigos de `codigos.md` separados por espacio; **vacío** si la técnica es correcta | `SQ_PROFUNDIDAD SQ_TRONCO` |
+| `persona` | Un identificador, sin nombres reales | `p1` |
+| `condiciones` | Opcional: `poca_luz`, `lejos`, `contraluz`, `ropa_fondo`… separadas por espacio | `poca_luz` |
+| `notas` | Lo que quieran | `la 3ª repetición fue más corta` |
+
+Un error se anota si aparece en **al menos una** repetición (así lo informa la app).
+
+## 3. Medir
+
+Con Docker (desde la carpeta del proyecto):
+
+```powershell
+.\levantar.ps1 -Validar                  # mide con el modelo preciso (full)
+.\levantar.ps1 -Validar --modelo lite    # con el modelo rápido, para comparar
+.\levantar.ps1 -Validar --demo           # prueba con las animaciones 3D de la app
+```
+
+Sin Docker: `cd servidor && python validar.py` (mismas opciones).
+
+La primera vez detecta los puntos de cada video (unos segundos por video) y los guarda en
+`validacion/.cache`. Después, si se cambian umbrales en `compartido/ejercicios.json`, la nueva medición
+tarda segundos.
+
+## 4. Leer el reporte
+
+`validacion/resultados/ultimo_reporte.md`:
+
+- **Conteo exacto** y **conteo ±1**: % de videos en que contó bien las repeticiones.
+- **Precisión de errores**: de los errores que marcó la app, cuántos eran reales. Baja = falsas alarmas
+  (le dice a alguien que lo hace mal cuando lo hace bien).
+- **Sensibilidad de errores**: de los errores reales, cuántos detectó. Baja = se le pasan.
+- **Cuadros con persona**: % del video en que vio el cuerpo completo. Bajo = problemas de encuadre,
+  luz o distancia (es un problema de detección, no de las reglas).
+- Todo separado **por ejercicio, vista y condición**, más la tabla por **código de error** y la lista
+  de **videos para revisar**.
+
+Metas razonables para un prototipo: conteo exacto ≥ 90 %, precisión ≥ 80 % y sensibilidad ≥ 70 %.
+
+## Privacidad
+
+Los videos muestran a personas: **no se suben a GitHub** (están en `.gitignore`), y la herramienta corre
+en el computador (en Docker), sin enviar nada a internet. Si graban a otras personas, pidan su
+consentimiento para usar los videos solo en esta validación. En `anotaciones.csv` usen identificadores
+(`p1`, `p2`), no nombres.
+
+## Primera medición (animaciones 3D)
+
+Con `--demo` (12 videos de las animaciones de la app, técnica correcta, 4 repeticiones cada uno):
+sentadilla, zancada, sentarse y pararse y elevación lateral cuentan perfecto; el **press de hombros no
+cuenta ninguna** (el codo nunca baja de 115°, el umbral de inicio) y el **curl de frente** marca errores
+que no existen (la señal del codo salta cuando el antebrazo apunta a la cámara). Son las primeras
+hipótesis a confirmar con videos reales.

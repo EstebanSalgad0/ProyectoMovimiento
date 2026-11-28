@@ -10,6 +10,14 @@
 	default_sni {$IP_LAN:127.0.0.1}
 	# La redirección automática a HTTPS olvida el puerto: se hace abajo.
 	auto_https disable_redirects
+	# Si alguien escribe http:// con el puerto HTTPS (p. ej. http://IP:8443),
+	# se le redirige a https:// en vez de mostrar un error.
+	servers :{$PUERTO_HTTPS:8443} {
+		listener_wrappers {
+			http_redirect
+			tls
+		}
+	}
 }
 
 # http://… → https://… en el mismo host y en el puerto HTTPS publicado.

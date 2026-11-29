@@ -72,8 +72,11 @@ class _MarcoWebState extends State<MarcoWeb> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (conTexto) ...[const _Presentacion(), const SizedBox(width: 72)],
-            app,
+            // Cada parte en su propio grupo de accesibilidad: las pantallas de la
+            // app bloquean (BlockSemantics) lo que se dibujó antes en su mismo
+            // grupo, y el lector de pantalla no leería el panel de presentación.
+            if (conTexto) ...[Semantics(container: true, child: const _Presentacion()), const SizedBox(width: 72)],
+            Semantics(container: true, explicitChildNodes: true, child: app),
           ],
         ),
       ),

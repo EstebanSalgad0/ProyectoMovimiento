@@ -52,3 +52,14 @@ jobs:
           docker compose --profile pruebas build pruebas-app pruebas-servidor
           docker compose --profile pruebas run --rm pruebas-app
           docker compose --profile pruebas run --rm pruebas-servidor
+      - name: Pruebas de punta a punta (Chromium + cámara simulada)
+        run: |
+          docker compose --profile pruebas build e2e
+          docker compose --profile pruebas run --rm e2e
+      - name: Capturas de las pruebas de punta a punta
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-e2e
+          path: e2e/resultados
+          if-no-files-found: ignore

@@ -30,7 +30,7 @@ if ($Validar) {
 }
 
 if ($Pruebas) {
-    docker compose --profile pruebas build pruebas-app pruebas-servidor
+    docker compose --profile pruebas build web servidor pruebas-app pruebas-servidor e2e
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "`n== Pruebas de la app ==" -ForegroundColor Cyan
     docker compose --profile pruebas run --rm pruebas-app
@@ -38,8 +38,12 @@ if ($Pruebas) {
     Write-Host "`n== Pruebas del servidor ==" -ForegroundColor Cyan
     docker compose --profile pruebas run --rm pruebas-servidor
     $servidor = $LASTEXITCODE
-    if ($app -eq 0 -and $servidor -eq 0) { Write-Host "`nTodo bien." -ForegroundColor Green; exit 0 }
-    Write-Host "`nFallaron pruebas (app: $app, servidor: $servidor)." -ForegroundColor Red
+    Write-Host "`n== Pruebas de punta a punta (Chromium + cámara simulada) ==" -ForegroundColor Cyan
+    docker compose --profile pruebas run --rm e2e
+    $e2e = $LASTEXITCODE
+    if ($app -eq 0 -and $servidor -eq 0 -and $e2e -eq 0) { Write-Host "`nTodo bien." -ForegroundColor Green; exit 0 }
+    Write-Host "`nFallaron pruebas (app: $app, servidor: $servidor, punta a punta: $e2e). Capturas en e2e
+esultados." -ForegroundColor Red
     exit 1
 }
 

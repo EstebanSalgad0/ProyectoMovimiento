@@ -25,7 +25,8 @@ http://localhost, http://{$IP_LAN:127.0.0.1} {
 	redir https://{host}:{$PUERTO_HTTPS:8443}{uri} permanent
 }
 
-localhost, {$IP_LAN:127.0.0.1} {
+# "web" es el nombre del servicio dentro de Docker (lo usan las pruebas e2e).
+localhost, web, {$IP_LAN:127.0.0.1} {
 	encode zstd gzip
 
 	# Certificado raíz de la autoridad local (opcional: instalarlo en el

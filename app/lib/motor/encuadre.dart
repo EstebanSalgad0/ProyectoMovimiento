@@ -112,20 +112,27 @@ List<ConsejoEncuadre> evaluarEncuadre({
   final vmin = globales.visibilidadMinima;
   final faltantes = gruposFaltantes(fotograma, vmin, ejercicio.puntosRequeridos);
 
-  // ¿Dónde quedaron los puntos que faltan? MediaPipe estima su posición aunque
-  // estén fuera de la imagen.
+  // ¿Dónde quedaron los puntos? MediaPipe estima su posición aunque estén fuera
+  // de la imagen. Se revisan los grupos que faltan (cerca del borde) y también
+  // los visibles que ya salieron de la imagen: el navegador conserva la
+  // confianza de un punto hasta un 5 % fuera del borde.
   final margenX = ancho * p.margenBorde, margenY = alto * p.margenBorde;
   var abajo = false, arriba = false, lado = false;
-  for (final g in faltantes) {
+  final cortados = <String>{};
+  for (final g in ejercicio.puntosRequeridos) {
+    final falta = faltantes.contains(g);
+    final mx = falta ? margenX : 0.0, my = falta ? margenY : 0.0;
     for (final i in gruposPuntos[g] ?? const <int>[]) {
       final q = img[i];
-      if (!_conocido(q)) continue;
-      if (q.y > alto - margenY) abajo = true;
-      if (q.y < margenY) arriba = true;
-      if (q.x < margenX || q.x > ancho - margenX) lado = true;
+      if (!_conocido(q) || (!falta && q.v < vmin)) continue;
+      var fuera = false;
+      if (q.y > alto - my) abajo = fuera = true;
+      if (q.y < my) arriba = fuera = true;
+      if (q.x < mx || q.x > ancho - mx) lado = fuera = true;
+      if (fuera) cortados.add(g);
     }
   }
-  final piernas = faltantes.any((g) => g == 'rodillas' || g == 'tobillos');
+  final piernas = cortados.any((g) => g == 'rodillas' || g == 'tobillos');
   if (abajo) {
     consejos.add(
       ConsejoEncuadre(
@@ -159,7 +166,8 @@ List<ConsejoEncuadre> evaluarEncuadre({
       ),
     );
   }
-  if (faltantes.isNotEmpty && !abajo && !arriba && !lado) {
+  final cortado = abajo || arriba || lado;
+  if (faltantes.isNotEmpty && !cortado) {
     consejos.add(
       ConsejoEncuadre(
         TipoConsejo.faltanPartes,
@@ -176,7 +184,7 @@ List<ConsejoEncuadre> evaluarEncuadre({
     for (final q in img)
       if (q.v >= vmin) q,
   ];
-  if (visibles.length >= 4 && faltantes.isEmpty) {
+  if (visibles.length >= 4 && faltantes.isEmpty && !cortado) {
     final ys = visibles.map((q) => q.y), xs = visibles.map((q) => q.x);
     final altoPersona = (ys.reduce(math.max) - ys.reduce(math.min)) / alto;
     final dePieConPiernas = ejercicio.posicion != 'sentado' && ejercicio.puntosRequeridos.contains('tobillos');
@@ -225,11 +233,13 @@ List<ConsejoEncuadre> evaluarEncuadre({
     }
 
     // Puntos requeridos con poca confianza: luz pobre, contraluz o poco contraste.
-    final requeridos = [
+    // Por grupo se toma el lado mejor visto: de costado, el lado lejano queda
+    // tapado por el cuerpo y eso es normal, no falta de luz.
+    final porGrupo = [
       for (final g in ejercicio.puntosRequeridos)
-        for (final i in gruposPuntos[g] ?? const <int>[]) img[i].v,
+        (gruposPuntos[g] ?? const <int>[]).map((i) => img[i].v).fold<double>(0, math.max),
     ];
-    final claridad = requeridos.isEmpty ? 1.0 : requeridos.reduce((a, b) => a + b) / requeridos.length;
+    final claridad = porGrupo.isEmpty ? 1.0 : porGrupo.reduce((a, b) => a + b) / porGrupo.length;
     if (luzBaja) {
       consejos.add(consejoLuz);
     } else if (claridad < p.claridadMinima) {

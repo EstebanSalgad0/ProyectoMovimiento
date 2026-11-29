@@ -147,5 +147,47 @@ void main() {
       ctrl.dispose();
       camara.dispose();
     });
+
+    test('el consejo se dice cuando se activa la voz (no se marca como dicho con la voz apagada)', () {
+      final camara = camaraConImagen();
+      final voz = _VozGrabadora();
+      final spec = cargarEspecificacion();
+      final ctrl = ControladorTiempoReal(
+        camara: camara,
+        spec: spec,
+        ejercicio: spec.buscar('sentadilla')!,
+        voz: voz,
+        vozActiva: false,
+        vibracion: false,
+      );
+      final fotogramas = fotogramasDe('sentadilla_frontal_valgo');
+      for (final f in fotogramas.take(20)) {
+        camara.alFotograma!(f);
+      }
+      expect(ctrl.consejo?.tipo, TipoConsejo.girarDeCostado);
+      expect(voz.dichos, isEmpty);
+      ctrl.alternarVoz();
+      for (final f in fotogramas.skip(20).take(5)) {
+        camara.alFotograma!(f);
+      }
+      expect(voz.dichos, contains('Gírate de costado'));
+      ctrl.dispose();
+      camara.dispose();
+    });
   });
+}
+
+/// Voz que solo anota lo que se le pide decir.
+class _VozGrabadora extends VozServicio {
+  final List<String> dichos = [];
+
+  @override
+  bool disponible({Duration espera = const Duration(seconds: 2)}) => true;
+
+  @override
+  Future<void> decir(String texto, {bool prioritario = false, Duration espera = const Duration(seconds: 2)}) async =>
+      dichos.add(texto);
+
+  @override
+  Future<void> detener() async {}
 }

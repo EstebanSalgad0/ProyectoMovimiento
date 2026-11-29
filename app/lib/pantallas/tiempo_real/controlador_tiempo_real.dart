@@ -322,6 +322,9 @@ class ControladorTiempoReal extends ChangeNotifier {
     consejo = _guia.consejo;
     final c = consejo;
     if (c == null || c.tipo == _consejoHablado) return;
+    // Solo se marca como dicho si de verdad se dice: con la voz apagada o
+    // justo después de otra frase, queda pendiente para el próximo cuadro.
+    if (!vozActiva || !voz.disponible()) return;
     final ahora = DateTime.now();
     if (ahora.difference(_ultimaVozConsejo) < const Duration(seconds: 4)) return;
     _consejoHablado = c.tipo;

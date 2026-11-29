@@ -232,7 +232,9 @@ class CamaraPose extends ChangeNotifier {
 
   void _alCuadro(CuadroDetectado? cuadro, [double? luz]) {
     if (_cerrado) return;
-    if (luz != null) this.luz = luz;
+    // Una medición fallida llega como null: el brillo pasa a ser desconocido
+    // (no se conserva un "oscuro" anterior que ya no vale).
+    this.luz = luz;
     var tMs = _ahoraMs();
     if (tMs <= _ultimoTMs) tMs = _ultimoTMs + 1;
     if (_ultimoTMs > 0) {

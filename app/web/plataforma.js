@@ -211,7 +211,8 @@
 
   /**
    * Analiza cada cuadro nuevo de la cámara y llama a alCuadro(datos | null,
-   * ancho, alto). Si el detector tarda, se procesa siempre el cuadro más reciente.
+   * ancho, alto, luz). luz: brillo medio 0–1 (o -1 si no se pudo medir). Si el
+   * detector tarda, se procesa siempre el cuadro más reciente.
    */
   function iniciarBucle(video, alCuadro) {
     const id = siguienteBucle++;
@@ -226,13 +227,36 @@
     };
     let ultimoTiempoVideo = -1;
     let ultimoProceso = performance.now();
+    // Brillo medio de la imagen (0–1), medido en una miniatura cada ~10 cuadros:
+    // sirve para avisar "falta luz" en la guía de encuadre.
+    const lienzo = document.createElement('canvas');
+    lienzo.width = 32;
+    lienzo.height = 18;
+    const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+    let luz = -1;
+    let cuadrosDesdeLuz = 10;
+    const medirLuz = () => {
+      try {
+        ctx.drawImage(video, 0, 0, lienzo.width, lienzo.height);
+        const d = ctx.getImageData(0, 0, lienzo.width, lienzo.height).data;
+        let suma = 0;
+        for (let i = 0; i < d.length; i += 4) suma += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        luz = suma / (d.length / 4) / 255;
+      } catch (_) {
+        luz = -1;
+      }
+    };
     const procesar = () => {
       ultimoProceso = performance.now();
       try {
         if (video.readyState >= 2 && video.currentTime !== ultimoTiempoVideo && detector && detector.listo) {
           ultimoTiempoVideo = video.currentTime;
+          if (++cuadrosDesdeLuz >= 10) {
+            cuadrosDesdeLuz = 0;
+            medirLuz();
+          }
           const datos = detectar(video, performance.now() - inicio, video.videoWidth, video.videoHeight);
-          alCuadro(datos, video.videoWidth, video.videoHeight);
+          alCuadro(datos, video.videoWidth, video.videoHeight, luz);
         }
       } catch (e) {
         console.error('Error de detección', e);

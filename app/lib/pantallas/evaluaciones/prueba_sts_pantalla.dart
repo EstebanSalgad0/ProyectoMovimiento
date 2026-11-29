@@ -213,6 +213,7 @@ class _PruebaStsPantallaState extends ConsumerState<PruebaStsPantalla>
                                     EtapaSesion.encuadre => PanelEncuadre(
                                       ejercicio: c.ejercicio,
                                       faltantes: c.faltantes,
+                                      consejo: c.consejo,
                                       hayPersona: camara.puntos != null,
                                       onComenzar: c.comenzarAhora,
                                       encabezado: 'SIÉNTATE CON LOS BRAZOS CRUZADOS SOBRE EL PECHO',

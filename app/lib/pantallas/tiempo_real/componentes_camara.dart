@@ -9,6 +9,7 @@ import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/tarjeta.dart';
 import '../../modelos/resultado_analisis.dart';
 import '../../motor/analizador.dart' show nombresGrupo;
+import '../../motor/encuadre.dart';
 import '../../motor/especificacion.dart';
 import '../../motor/puntos.dart';
 import '../../rutas.dart';
@@ -45,15 +46,28 @@ class VistaCamaraPose extends StatelessWidget {
     if (vista == null || tamanoVista == null) return const SizedBox.shrink();
     final puntos = camara.puntos;
     final tamano = camara.tamanoImagen;
-    // El video del navegador se recorta para cubrir la pantalla (object-fit:
-    // cover); los dibujos usan el mismo recorte con un FittedBox.
+    return LayoutBuilder(
+      builder: (context, restricciones) {
+        // La imagen se recorta para llenar la vista (object-fit: cover), salvo
+        // que sea horizontal en una vista vertical (webcam de computador): ahí
+        // se recortaría a los lados y la persona podría quedar fuera de la
+        // pantalla aunque el modelo la vea, así que se muestra completa.
+        final completa = tamanoVista.width > tamanoVista.height && restricciones.maxHeight > restricciones.maxWidth;
+        camara.mostrarCompleta(completa);
+        return _capas(vista, tamanoVista, puntos, tamano, completa ? BoxFit.contain : BoxFit.cover);
+      },
+    );
+  }
+
+  Widget _capas(Widget vista, Size tamanoVista, List<Punto>? puntos, Size? tamano, BoxFit ajuste) {
+    // Los dibujos usan el mismo ajuste que el video, con un FittedBox.
     return Stack(
       fit: StackFit.expand,
       children: [
         IgnorePointer(child: vista),
         ClipRect(
           child: FittedBox(
-            fit: BoxFit.cover,
+            fit: ajuste,
             child: SizedBox(
               width: tamanoVista.width,
               height: tamanoVista.height,
@@ -306,6 +320,9 @@ class PanelEncuadre extends StatelessWidget {
   final VoidCallback onComenzar;
   final String? encabezado;
 
+  /// Qué corregir (guía de encuadre), o null si está todo bien.
+  final ConsejoEncuadre? consejo;
+
   const PanelEncuadre({
     super.key,
     required this.ejercicio,
@@ -313,19 +330,34 @@ class PanelEncuadre extends StatelessWidget {
     required this.hayPersona,
     required this.onComenzar,
     this.encabezado,
+    this.consejo,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.paleta;
     final listo = faltantes.isEmpty && hayPersona;
+    final c = consejo;
+    // Con una recomendación pendiente (vista, distancia, luz) aún no está "perfecto".
+    final perfecto = listo && c == null;
+    final titulo = perfecto
+        ? '¡Perfecto! No te muevas…'
+        : c != null
+        ? c.titulo
+        : 'Ubícate para que se vea todo tu cuerpo';
     return Column(
       children: [
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(36, 20, 36, 20),
             child: CustomPaint(
-              painter: _PintorMarco(color: listo ? PaletaApp.oscuro.exito : AppColores.blanco.withValues(alpha: 0.75)),
+              painter: _PintorMarco(
+                color: perfecto
+                    ? PaletaApp.oscuro.exito
+                    : listo
+                    ? PaletaApp.oscuro.advertencia
+                    : AppColores.blanco.withValues(alpha: 0.75),
+              ),
               child: const SizedBox.expand(),
             ),
           ),
@@ -344,20 +376,33 @@ class PanelEncuadre extends StatelessWidget {
                 Row(
                   children: [
                     Icon(
-                      listo ? Icons.check_circle_rounded : Icons.center_focus_strong_rounded,
-                      color: listo ? p.exito : p.primario,
+                      perfecto
+                          ? Icons.check_circle_rounded
+                          : c != null
+                          ? _iconoConsejo(c.tipo)
+                          : Icons.center_focus_strong_rounded,
+                      color: perfecto
+                          ? p.exito
+                          : c != null && !c.bloquea
+                          ? p.advertencia
+                          : p.primario,
                     ),
                     const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        listo ? '¡Perfecto! No te muevas…' : 'Ubícate para que se vea todo tu cuerpo',
-                        style: context.textos.titleSmall,
-                      ),
-                    ),
+                    Expanded(child: Text(titulo, style: context.textos.titleSmall)),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(ejercicio.camara, style: context.textos.bodySmall),
+                Text(
+                  c?.detalle ?? ejercicio.camara,
+                  style: context.textos.bodySmall?.copyWith(color: c != null ? p.texto : null),
+                ),
+                if (c != null && !c.bloquea && listo) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Si no puedes, empezamos igual en unos segundos.',
+                    style: context.textos.labelSmall?.copyWith(color: p.textoSecundario),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 6,
@@ -388,6 +433,15 @@ class PanelEncuadre extends StatelessWidget {
   }
 
   static String _capitalizar(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+  static IconData _iconoConsejo(TipoConsejo t) => switch (t) {
+    TipoConsejo.sinPersona => Icons.person_search_rounded,
+    TipoConsejo.cortadoAbajo || TipoConsejo.cortadoArriba || TipoConsejo.faltanPartes => Icons.zoom_out_map_rounded,
+    TipoConsejo.cortadoLado || TipoConsejo.descentrado => Icons.center_focus_strong_rounded,
+    TipoConsejo.muyLejos => Icons.zoom_in_rounded,
+    TipoConsejo.girarDeCostado || TipoConsejo.ponerseDeFrente => Icons.threesixty_rounded,
+    TipoConsejo.pocaLuz || TipoConsejo.pocaClaridad => Icons.wb_sunny_outlined,
+  };
 }
 
 class _PintorMarco extends CustomPainter {

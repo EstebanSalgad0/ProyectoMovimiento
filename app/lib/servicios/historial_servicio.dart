@@ -17,6 +17,24 @@ abstract class HistorialServicio {
   Future<void> borrarTodo(String usuario);
 }
 
+/// Ejecuta en orden las operaciones de lectura y escritura sobre una misma
+/// clave: guardar = leer la lista + escribirla, y sin orden dos guardados
+/// simultáneos (p. ej. dos evaluaciones seguidas) se pisarían y uno se perdería.
+class ColaEscrituras {
+  final Map<String, Future<void>> _ultima = {};
+
+  Future<T> enOrden<T>(String clave, Future<T> Function() operacion) {
+    final anterior = _ultima[clave] ?? Future<void>.value();
+    final resultado = anterior.then((_) => operacion());
+    final fin = resultado.then<void>((_) {}, onError: (_) {});
+    _ultima[clave] = fin;
+    fin.whenComplete(() {
+      if (identical(_ultima[clave], fin)) _ultima.remove(clave);
+    });
+    return resultado;
+  }
+}
+
 String normalizarUsuario(String usuario) {
   final limpio = usuario.trim().toLowerCase();
   return limpio.isEmpty ? 'anonimo' : limpio.replaceAll(RegExp(r'[^a-z0-9._-]+'), '_');
@@ -52,30 +70,31 @@ class HistorialNavegador implements HistorialServicio {
   }
 
   // IndexedDB escribe cada valor de forma atómica (transacción).
-  Future<void> _escribir(String usuario, List<Sesion> sesiones) =>
-      _nav.escribirTexto(clave(usuario), jsonEncode([for (final s in sesiones) s.toJson()]));
+  final _cola = ColaEscrituras();
+
+  /// Lee la lista, la modifica y la guarda, en orden con las demás escrituras.
+  Future<void> _modificar(String usuario, List<Sesion> Function(List<Sesion> actuales) cambio) =>
+      _cola.enOrden(clave(usuario), () async {
+        final nuevas = cambio(await obtener(usuario));
+        await _nav.escribirTexto(clave(usuario), jsonEncode([for (final s in nuevas) s.toJson()]));
+      });
 
   @override
-  Future<void> guardar(Sesion sesion) async {
-    final actuales = await obtener(sesion.usuario);
-    await _escribir(sesion.usuario, [sesion, ...actuales.where((s) => s.id != sesion.id)]);
-  }
+  Future<void> guardar(Sesion sesion) =>
+      _modificar(sesion.usuario, (actuales) => [sesion, ...actuales.where((s) => s.id != sesion.id)]);
 
   @override
-  Future<void> guardarVarias(String usuario, List<Sesion> sesiones) async {
+  Future<void> guardarVarias(String usuario, List<Sesion> sesiones) {
     final ids = {for (final s in sesiones) s.id};
-    final actuales = await obtener(usuario);
-    await _escribir(usuario, [...sesiones, ...actuales.where((s) => !ids.contains(s.id))]);
+    return _modificar(usuario, (actuales) => [...sesiones, ...actuales.where((s) => !ids.contains(s.id))]);
   }
 
   @override
-  Future<void> eliminar(String usuario, String id) async {
-    final actuales = await obtener(usuario);
-    await _escribir(usuario, actuales.where((s) => s.id != id).toList());
-  }
+  Future<void> eliminar(String usuario, String id) =>
+      _modificar(usuario, (actuales) => actuales.where((s) => s.id != id).toList());
 
   @override
-  Future<void> borrarTodo(String usuario) => _nav.borrar(clave(usuario));
+  Future<void> borrarTodo(String usuario) => _cola.enOrden(clave(usuario), () => _nav.borrar(clave(usuario)));
 }
 
 /// Implementación en memoria (tests y modo demostración).

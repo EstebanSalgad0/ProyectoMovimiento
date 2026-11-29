@@ -53,8 +53,13 @@ class Formato {
     return decimales == 0 ? texto : texto.replaceAll('.', ',');
   }
 
-  static String segundos(double s) =>
-      s < 60 ? '${numero(s, s < 10 ? 1 : 0)} s' : '${s ~/ 60}:${_dos((s % 60).round())} min';
+  /// Duración corta: "8,5 s", "42 s" o "1:15 min". Se redondea el total antes
+  /// de separar minutos y segundos (119,9 s → "2:00 min", no "1:60 min").
+  static String segundos(double s) {
+    if (s < 59.5) return '${numero(s, s < 10 ? 1 : 0)} s';
+    final total = s.round();
+    return '${total ~/ 60}:${_dos(total % 60)} min';
+  }
 
   static String cronometro(Duration d) => '${_dos(d.inMinutes)}:${_dos(d.inSeconds % 60)}';
 

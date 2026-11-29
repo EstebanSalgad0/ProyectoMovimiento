@@ -115,6 +115,10 @@ void main() {
       expect(Formato.numero(1.25), '1,3');
       expect(Formato.segundos(2.5), '2,5 s');
       expect(Formato.segundos(75), '1:15 min');
+      // Acarreo al redondear: nunca "1:60 min" ni "60 s".
+      expect(Formato.segundos(119.9), '2:00 min');
+      expect(Formato.segundos(59.7), '1:00 min');
+      expect(Formato.segundos(59.4), '59 s');
     });
   });
 

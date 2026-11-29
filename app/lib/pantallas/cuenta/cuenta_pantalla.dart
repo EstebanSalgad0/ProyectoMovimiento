@@ -309,9 +309,11 @@ class CuentaPantalla extends ConsumerWidget {
                             ButtonSegment(
                               value: m,
                               label: Text(m.etiqueta),
-                              icon: Icon(
-                                m == ModeloPose.preciso ? Icons.center_focus_strong_rounded : Icons.bolt_rounded,
-                              ),
+                              icon: Icon(switch (m) {
+                                ModeloPose.automatico => Icons.auto_awesome_rounded,
+                                ModeloPose.preciso => Icons.center_focus_strong_rounded,
+                                ModeloPose.liviano => Icons.bolt_rounded,
+                              }),
                             ),
                         ],
                         selected: {ajustes.modeloPose},

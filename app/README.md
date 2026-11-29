@@ -49,7 +49,11 @@ lib/plataforma/           interfaz Dart (Navegador) + implementación web (dart:
 - **Detección de pose:** MediaPipe Pose Landmarker (el mismo modelo `full` que usaba el servidor), en la
   GPU del dispositivo (WebGL) o, si no hay, en la CPU (WASM). Entrega los 33 puntos en píxeles y en
   metros (coordenadas 3D); el motor usa las 3D para los ángulos, así no dependen de la perspectiva.
-  En **Cuenta → Detección del movimiento** se elige *Preciso* (`full`, por defecto) o *Rápido* (`lite`).
+  En **Cuenta → Detección del movimiento** se elige *Automático* (por defecto), *Preciso* (`full`) o
+  *Rápido* (`lite`). Automático usa el preciso y, si tras 4 s el equipo analiza menos de 8 cuadros por
+  segundo, pasa al rápido (y lo recuerda durante la visita): con tan pocos cuadros se pierden
+  repeticiones aunque el modelo sea mejor. En Automático los videos se analizan con el preciso (ahí
+  la velocidad no importa).
 - **Tiempo real:** `CamaraPose` abre la cámara del navegador, muestra el video (como espejo si es la
   frontal) y entrega cada cuadro analizado; `ControladorTiempoReal` maneja la serie igual que antes.
 - **Videos:** se analizan en el navegador (`AnalisisVideoServicio`): se recorre el video a 12 cuadros
@@ -109,7 +113,7 @@ python tool/generar_iconos.py                                 # íconos web (pes
 
 ```bash
 flutter analyze
-flutter test                                  # motor, modelos, servicios, datos demo y flujos (97)
+flutter test                                  # motor, modelos, servicios, datos demo y flujos (100)
 flutter test test_capturas --update-goldens   # regenera ../docs/capturas
 ```
 

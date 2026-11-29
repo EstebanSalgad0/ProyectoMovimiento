@@ -32,6 +32,7 @@ os.environ.setdefault("GLOG_minloglevel", "2")
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 
 import argparse
+import contextlib
 import csv
 import gzip
 import hashlib
@@ -53,7 +54,26 @@ DIR = Path(__file__).resolve().parent
 RAIZ = DIR.parent
 CARPETA_POR_DEFECTO = RAIZ / "validacion"
 DIR_ANIMACIONES = RAIZ / "app" / "assets" / "animaciones"
-MODELOS = {"full": DIR / "pose_landmarker_full.task", "lite": DIR / "pose_landmarker_lite.task"}
+# "heavy" (el más preciso y lento, 30 MB) no viene en el repositorio: se
+# descarga la primera vez que se pide, para compararlo con los otros.
+URL_MODELO = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_{0}/float16/latest/pose_landmarker_{0}.task"
+MODELOS_DISPONIBLES = ("lite", "full", "heavy")
+
+
+def ruta_modelo(nombre: str, carpeta: Path) -> Path:
+    local = DIR / f"pose_landmarker_{nombre}.task"
+    if local.exists():
+        return local
+    descargado = carpeta / ".cache" / "modelos" / f"pose_landmarker_{nombre}.task"
+    if not descargado.exists():
+        import urllib.request
+
+        descargado.parent.mkdir(parents=True, exist_ok=True)
+        print(f"Descargando el modelo {nombre}…", flush=True)
+        temporal = descargado.with_suffix(".tmp")
+        urllib.request.urlretrieve(URL_MODELO.format(nombre), temporal)
+        temporal.replace(descargado)
+    return descargado
 EXTENSIONES_VIDEO = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".3gp"}
 COLUMNAS = ["archivo", "ejercicio", "vista", "repeticiones", "errores", "persona", "condiciones", "notas"]
 VISTAS = {"frontal", "lateral"}
@@ -159,7 +179,28 @@ def _desde_json(d: Sequence[Any], ancho: Optional[int], alto: Optional[int]) -> 
     )
 
 
-def detectar(ruta: Path, modelo: str, fps: float, cache: Optional[Path]) -> Tuple[List[Fotograma], bool]:
+@contextlib.contextmanager
+def _sin_mensajes_internos():
+    """MediaPipe/LiteRT escriben avisos técnicos directo en stderr (desde C++):
+    se descartan mientras se detecta, para que la salida se pueda leer."""
+    try:
+        fd = sys.stderr.fileno()
+    except (AttributeError, OSError, ValueError):
+        yield
+        return
+    sys.stderr.flush()
+    copia = os.dup(fd)
+    with open(os.devnull, "w") as nulo:
+        os.dup2(nulo.fileno(), fd)
+        try:
+            yield
+        finally:
+            sys.stderr.flush()
+            os.dup2(copia, fd)
+            os.close(copia)
+
+
+def detectar(ruta: Path, modelo: str, fps: float, cache: Optional[Path], archivo_modelo: Optional[Path] = None) -> Tuple[List[Fotograma], bool]:
     """Puntos de cada cuadro del video. Devuelve (fotogramas, venía_de_caché)."""
     archivo_cache = None
     if cache is not None:
@@ -172,7 +213,8 @@ def detectar(ruta: Path, modelo: str, fps: float, cache: Optional[Path]) -> Tupl
 
     from motor.video import fotogramas_desde_video  # importación diferida (MediaPipe/OpenCV)
 
-    fotogramas = list(fotogramas_desde_video(str(ruta), str(MODELOS[modelo]), fps))
+    with _sin_mensajes_internos():
+        fotogramas = list(fotogramas_desde_video(str(ruta), str(archivo_modelo or DIR / f"pose_landmarker_{modelo}.task"), fps))
     if archivo_cache is not None:
         archivo_cache.parent.mkdir(parents=True, exist_ok=True)
         ancho = next((f.ancho for f in fotogramas if f.ancho), None)
@@ -541,7 +583,7 @@ def generar_demo(carpeta: Path, spec: Especificacion, vueltas: int = 4) -> None:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Valida el modelo con videos anotados.")
     p.add_argument("--carpeta", type=Path, default=None, help="Carpeta con videos/ y anotaciones.csv (por defecto validacion/)")
-    p.add_argument("--modelo", choices=sorted(MODELOS), default="full")
+    p.add_argument("--modelo", choices=MODELOS_DISPONIBLES, default="full", help="lite (rápido), full (el de la app) o heavy (más preciso, se descarga)")
     p.add_argument("--fps", type=float, default=None, help="Cuadros por segundo a analizar (por defecto, el de la especificación)")
     p.add_argument("--ejercicio", default=None, help="Validar solo un ejercicio")
     p.add_argument("--sin-cache", action="store_true", help="Volver a detectar aunque haya puntos guardados")
@@ -577,6 +619,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     fps = a.fps or spec.globales.fps_analisis
     cache = None if a.sin_cache else carpeta / ".cache"
+    archivo_modelo = ruta_modelo(a.modelo, carpeta)
     resultados: List[ResultadoVideo] = []
     inicio = time.time()
     for i, anot in enumerate(anotaciones, 1):
@@ -587,7 +630,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             r = ResultadoVideo(anot=anot, error="no se encontró el archivo")
         else:
             try:
-                fotogramas, de_cache = detectar(ruta, a.modelo, fps, cache)
+                fotogramas, de_cache = detectar(ruta, a.modelo, fps, cache, archivo_modelo)
                 r = evaluar(anot, fotogramas, spec)
                 print("(guardado) " if de_cache else "", end="")
             except Exception as exc:  # un video dañado no detiene la validación

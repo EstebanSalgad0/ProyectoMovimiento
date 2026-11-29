@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medicina_app/estado/proveedores.dart';
+import 'package:medicina_app/plataforma/navegador.dart';
 import 'package:medicina_app/core/widgets/item_sesion.dart';
 import 'package:medicina_app/rutas.dart';
 
@@ -168,5 +169,24 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
     await avanzar(tester);
     expect(find.text('Iniciar sesión'), findsOneWidget);
+  });
+
+  testWidgets('cuenta permite elegir el modelo de detección (caben las 3 opciones)', (tester) async {
+    final c = await montarApp(tester, preferencias: _sesionIniciada);
+    await tester.binding.setSurfaceSize(const Size(360, 780)); // teléfono angosto
+    await avanzar(tester, 2);
+    await tester.tap(find.text('Cuenta').last);
+    await avanzar(tester);
+    await tester.scrollUntilVisible(find.text('Automático'), 300, scrollable: _listaPrincipal);
+    await avanzar(tester, 2);
+    expect(find.text('Preciso'), findsOneWidget);
+    expect(find.text('Rápido'), findsOneWidget);
+    expect(c.read(ajustesProvider).modeloPose, ModeloPose.automatico);
+
+    await tester.tap(find.text('Rápido'));
+    await avanzar(tester, 2);
+    expect(c.read(ajustesProvider).modeloPose, ModeloPose.liviano);
+    expect(c.read(preferenciasProvider).getString('ajustes.modelo_pose'), 'liviano');
+    expect(tester.takeException(), isNull);
   });
 }

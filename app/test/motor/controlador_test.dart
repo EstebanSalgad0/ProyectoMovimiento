@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medicina_app/motor/encuadre.dart';
 import 'package:medicina_app/motor/puntos.dart';
 import 'package:medicina_app/pantallas/tiempo_real/camara_pose.dart';
 import 'package:medicina_app/pantallas/tiempo_real/controlador_tiempo_real.dart';
@@ -29,12 +30,17 @@ void main() {
     }
   });
 
-  ControladorTiempoReal crear(CamaraPose camara, {int objetivo = 2, bool autoFinalizar = true}) {
+  ControladorTiempoReal crear(
+    CamaraPose camara, {
+    int objetivo = 2,
+    bool autoFinalizar = true,
+    String ejercicio = 'sentarse_pararse',
+  }) {
     final spec = cargarEspecificacion();
     return ControladorTiempoReal(
       camara: camara,
       spec: spec,
-      ejercicio: spec.buscar('sentarse_pararse')!,
+      ejercicio: spec.buscar(ejercicio)!,
       voz: VozServicio(),
       vozActiva: false,
       vibracion: false,
@@ -104,5 +110,42 @@ void main() {
     expect(ctrl.faltantes, isNotEmpty);
     ctrl.dispose();
     camara.dispose();
+  });
+
+  group('guía de encuadre', () {
+    // Los escenarios compartidos están en un cuadro de 720 × 1280 px.
+    CamaraPose camaraConImagen() => CamaraPose(preferirFrontal: true)..tamanoImagen = const Size(720, 1280);
+
+    test('bien encuadrado: sin consejos y empieza a los 8 cuadros', () {
+      final camara = camaraConImagen();
+      final ctrl = crear(camara);
+      for (final f in fotogramasDe('sentarse_pararse_correcto').take(8)) {
+        camara.alFotograma!(f);
+      }
+      expect(ctrl.consejo, isNull);
+      expect(ctrl.etapa, EtapaSesion.cuentaRegresiva);
+      ctrl.dispose();
+      camara.dispose();
+    });
+
+    test('sentadilla de frente: aconseja girarse y espera antes de empezar solo', () {
+      final camara = camaraConImagen();
+      final ctrl = crear(camara, ejercicio: 'sentadilla');
+      final fotogramas = fotogramasDe('sentadilla_frontal_valgo');
+      for (final f in fotogramas.where((f) => f.tMs < 3000)) {
+        camara.alFotograma!(f);
+      }
+      expect(ctrl.consejo?.tipo, TipoConsejo.girarDeCostado);
+      expect(ctrl.etapa, EtapaSesion.encuadre, reason: 'da tiempo para girarse');
+
+      // Si no se gira, después de la espera empieza igual.
+      for (final f in fotogramas.where((f) => f.tMs >= 3000)) {
+        camara.alFotograma!(f);
+        if (ctrl.etapa != EtapaSesion.encuadre) break;
+      }
+      expect(ctrl.etapa, EtapaSesion.cuentaRegresiva);
+      ctrl.dispose();
+      camara.dispose();
+    });
   });
 }

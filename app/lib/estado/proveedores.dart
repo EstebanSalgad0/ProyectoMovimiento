@@ -121,7 +121,7 @@ class Ajustes {
 
   const Ajustes({
     required this.tema,
-    this.modeloPose = ModeloPose.preciso,
+    this.modeloPose = ModeloPose.automatico,
     required this.voz,
     required this.camaraFrontal,
     required this.bienvenidaVista,

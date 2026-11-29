@@ -6,19 +6,26 @@ import 'navegador_memoria.dart' if (dart.library.js_interop) 'navegador_web.dart
 
 /// Modelo de detección de pose (MediaPipe Pose Landmarker).
 enum ModeloPose {
-  /// Más rápido; para equipos modestos.
-  liviano('lite', 'Rápido', 'Para equipos o teléfonos más antiguos'),
+  /// Usa el preciso y pasa al rápido solo si el equipo no alcanza a analizar
+  /// suficientes cuadros por segundo (ver [CamaraPose]).
+  automatico(null, 'Automático', 'Usa el modelo preciso y cambia al rápido solo si tu equipo va lento'),
 
   /// Más preciso (el mismo que usa el servidor).
-  preciso('full', 'Preciso', 'Detecta mejor brazos, piernas y giros');
+  preciso('full', 'Preciso', 'Detecta mejor brazos, piernas y giros, pero pide más al equipo'),
 
-  final String archivo;
+  /// Más rápido; para equipos modestos (menos preciso).
+  liviano('lite', 'Rápido', 'Para equipos o teléfonos antiguos; es menos preciso');
+
+  final String? _archivo;
   final String etiqueta;
   final String detalle;
-  const ModeloPose(this.archivo, this.etiqueta, this.detalle);
+  const ModeloPose(this._archivo, this.etiqueta, this.detalle);
+
+  /// Archivo del modelo (`pose_landmarker_<archivo>.task`).
+  String get archivo => _archivo ?? 'full';
 
   static ModeloPose desde(String? nombre) =>
-      values.firstWhere((m) => m.name == nombre, orElse: () => ModeloPose.preciso);
+      values.firstWhere((m) => m.name == nombre, orElse: () => ModeloPose.automatico);
 }
 
 /// Pose detectada en un cuadro: 33 puntos en píxeles y, si existen, en metros.

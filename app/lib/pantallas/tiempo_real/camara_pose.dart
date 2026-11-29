@@ -24,8 +24,30 @@ class CamaraPose extends ChangeNotifier {
   /// Se llama con cada cuadro analizado (con o sin persona).
   void Function(Fotograma fotograma)? alFotograma;
 
-  CamaraPose({required this.preferirFrontal, this.modelo = ModeloPose.preciso, Navegador? fuente})
-    : _navegador = fuente ?? navegador;
+  /// Con [ModeloPose.automatico], si el equipo analiza menos de estos cuadros
+  /// por segundo de forma sostenida se pasa al modelo rápido: con muy pocos
+  /// cuadros se pierden repeticiones aunque el modelo sea más preciso.
+  static const cuadrosPorSegundoMinimo = 8.0;
+
+  /// Segundos de medición antes de decidir.
+  static const segundosMedicion = 4;
+
+  /// El equipo ya resultó lento en esta visita: se parte con el modelo rápido.
+  static bool _equipoLento = false;
+
+  /// Solo para pruebas.
+  @visibleForTesting
+  static void reiniciarMedicion() => _equipoLento = false;
+
+  CamaraPose({
+    required this.preferirFrontal,
+    this.modelo = ModeloPose.automatico,
+    Navegador? fuente,
+    @visibleForTesting this._relojMs,
+  }) : _navegador = fuente ?? navegador;
+
+  /// Reloj para las pruebas (por defecto, el tiempo real).
+  final int Function()? _relojMs;
 
   CamaraNavegador? _camara;
   bool? _frontalActual;
@@ -34,6 +56,10 @@ class CamaraPose extends ChangeNotifier {
   int _apertura = 0;
   final Stopwatch _base = Stopwatch()..start();
   int _ultimoTMs = -1;
+  int? _inicioMedicionMs;
+  bool _cambiandoModelo = false;
+
+  int _ahoraMs() => _relojMs?.call() ?? _base.elapsedMilliseconds;
 
   EstadoCamara estado = EstadoCamara.iniciando;
   String? mensajeError;
@@ -42,6 +68,14 @@ class CamaraPose extends ChangeNotifier {
 
   /// "GPU" o "CPU", según dónde corre el detector.
   String? delegado;
+
+  /// Modelo que se está usando (con automático, preciso o rápido).
+  late ModeloPose modeloActivo = modelo == ModeloPose.automatico
+      ? (_equipoLento ? ModeloPose.liviano : ModeloPose.preciso)
+      : modelo;
+
+  /// Verdadero si el modo automático pasó al modelo rápido en esta cámara.
+  bool cambioAModeloRapido = false;
 
   /// Cuadros analizados por segundo (promedio móvil), útil para diagnosticar
   /// el rendimiento en cada equipo.
@@ -88,7 +122,7 @@ class CamaraPose extends ChangeNotifier {
       return;
     }
     // El modelo y la cámara se preparan a la vez.
-    final modeloListo = _navegador.prepararModelo(modelo);
+    final modeloListo = _navegador.prepararModelo(modeloActivo);
     await _abrir(preferirFrontal);
     try {
       delegado = await modeloListo;
@@ -156,15 +190,43 @@ class CamaraPose extends ChangeNotifier {
     await _abrir(_frontalActual ?? preferirFrontal);
   }
 
+  /// Modo automático: si tras unos segundos el equipo no alcanza
+  /// [cuadrosPorSegundoMinimo], se cambia al modelo rápido.
+  void _revisarRendimiento(int tMs) {
+    if (modelo != ModeloPose.automatico || modeloActivo != ModeloPose.preciso || _cambiandoModelo) return;
+    if (delegado == null) return; // el modelo aún se está cargando
+    final inicio = _inicioMedicionMs ??= tMs;
+    if (tMs - inicio < segundosMedicion * 1000) return;
+    if (cuadrosPorSegundo >= cuadrosPorSegundoMinimo) {
+      _inicioMedicionMs = tMs; // se sigue vigilando por si el equipo se pone lento
+      return;
+    }
+    _cambiandoModelo = true;
+    _equipoLento = true;
+    debugPrint('Equipo lento (${cuadrosPorSegundo.toStringAsFixed(1)} cuadros/s): se usa el modelo rápido.');
+    _navegador
+        .prepararModelo(ModeloPose.liviano)
+        .then((d) {
+          delegado = d;
+          modeloActivo = ModeloPose.liviano;
+          cambioAModeloRapido = true;
+          cuadrosPorSegundo = 0;
+          _notificar();
+        })
+        .catchError((Object e) => debugPrint('No se pudo cambiar al modelo rápido: $e'))
+        .whenComplete(() => _cambiandoModelo = false);
+  }
+
   void _alCuadro(CuadroDetectado? cuadro) {
     if (_cerrado) return;
-    var tMs = _base.elapsedMilliseconds;
+    var tMs = _ahoraMs();
     if (tMs <= _ultimoTMs) tMs = _ultimoTMs + 1;
     if (_ultimoTMs > 0) {
       final instantaneo = 1000 / (tMs - _ultimoTMs);
       cuadrosPorSegundo = cuadrosPorSegundo == 0 ? instantaneo : cuadrosPorSegundo * 0.9 + instantaneo * 0.1;
     }
     _ultimoTMs = tMs;
+    _revisarRendimiento(tMs);
     final c = _camara;
     if (c != null) tamanoImagen = Size(c.ancho.toDouble(), c.alto.toDouble());
 

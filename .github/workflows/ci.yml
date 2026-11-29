@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  servidor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: servidor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: servidor/requirements*.txt
+      - name: Librerías del sistema para MediaPipe/OpenCV
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2 libgl1 libglib2.0-0
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          # Misma versión que en desarrollo y en Docker (docker/web/Dockerfile).
+          # Desde 3.48 material.dart pasa a material_ui: migrar en un cambio aparte.
+          channel: stable
+          flutter-version: 3.47.6
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test test_capturas
+      - run: flutter analyze
+      - run: flutter test
+      - name: Compilar la app web
+        run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir las imágenes (app web y servidor)
+        run: docker compose build web servidor
+      - name: Pruebas dentro de Docker
+        run: |
+          docker compose --profile pruebas build pruebas-app pruebas-servidor
+          docker compose --profile pruebas run --rm pruebas-app
+          docker compose --profile pruebas run --rm pruebas-servidor
+      - name: Pruebas de punta a punta (Chromium + cámara simulada)
+        run: |
+          docker compose --profile pruebas build e2e
+          docker compose --profile pruebas run --rm e2e
+      - name: Capturas de las pruebas de punta a punta
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-e2e
+          path: e2e/resultados
+          if-no-files-found: ignore

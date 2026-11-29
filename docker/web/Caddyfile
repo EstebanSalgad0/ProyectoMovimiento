@@ -1,0 +1,57 @@
+# Sirve la app web con HTTPS en localhost y en la IP del computador en la red
+# Wi-Fi (IP_LAN), para abrirla desde el celular. Los certificados los firma la
+# autoridad local de Caddy: el navegador muestra una advertencia la primera vez
+# (o se instala el certificado raíz desde /certificado-raiz.crt).
+{
+	local_certs
+	http_port {$PUERTO_HTTP:8080}
+	https_port {$PUERTO_HTTPS:8443}
+	# Al entrar por IP el navegador no indica el nombre del sitio (SNI).
+	default_sni {$IP_LAN:127.0.0.1}
+	# La redirección automática a HTTPS olvida el puerto: se hace abajo.
+	auto_https disable_redirects
+	# Si alguien escribe http:// con el puerto HTTPS (p. ej. http://IP:8443),
+	# se le redirige a https:// en vez de mostrar un error.
+	servers :{$PUERTO_HTTPS:8443} {
+		listener_wrappers {
+			http_redirect
+			tls
+		}
+	}
+}
+
+# http://… → https://… en el mismo host y en el puerto HTTPS publicado.
+http://localhost, http://{$IP_LAN:127.0.0.1} {
+	redir https://{host}:{$PUERTO_HTTPS:8443}{uri} permanent
+}
+
+# "web" es el nombre del servicio dentro de Docker (lo usan las pruebas e2e).
+localhost, web, {$IP_LAN:127.0.0.1} {
+	encode zstd gzip
+
+	# Certificado raíz de la autoridad local (opcional: instalarlo en el
+	# celular quita la advertencia de seguridad).
+	handle /certificado-raiz.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+
+	# API Python (opcional; la app no la necesita): https://<host>:8443/api/salud
+	handle_path /api/* {
+		reverse_proxy servidor:8000
+	}
+
+	handle {
+		root * /srv
+		# El modelo de detección, MediaPipe y los recursos cambian poco.
+		@estaticos path /pose/* /assets/* /canvaskit/* /icons/*
+		header @estaticos Cache-Control "public, max-age=604800"
+		# El resto se revisa siempre, para recibir las versiones nuevas.
+		@app not path /pose/* /assets/* /canvaskit/* /icons/*
+		header @app Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

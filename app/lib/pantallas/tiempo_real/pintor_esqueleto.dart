@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+
+import '../../motor/puntos.dart';
+import 'camara_pose.dart';
+
+/// Segmentos del esqueleto asociados a cada zona del cuerpo.
+const _segmentosPorZona = <String, List<List<int>>>{
+  'rodillas': [
+    [23, 25],
+    [25, 27],
+    [24, 26],
+    [26, 28],
+  ],
+  'cadera': [
+    [23, 24],
+    [11, 23],
+    [12, 24],
+  ],
+  'tronco': [
+    [11, 23],
+    [12, 24],
+    [11, 12],
+  ],
+  'hombros': [
+    [11, 12],
+    [11, 13],
+    [12, 14],
+  ],
+  'codos': [
+    [11, 13],
+    [13, 15],
+    [12, 14],
+    [14, 16],
+  ],
+  'munecas': [
+    [13, 15],
+    [14, 16],
+  ],
+};
+
+/// Dibuja los puntos detectados sobre la vista de la cámara.
+class PintorEsqueleto extends CustomPainter {
+  final List<Punto> puntos;
+  final Size tamanoImagen;
+  final bool espejo;
+  final Set<int> destacados;
+  final Set<String> zonasConAlerta;
+  final Color color;
+  final Color colorAlerta;
+  final double visibilidadMinima;
+
+  PintorEsqueleto({
+    required this.puntos,
+    required this.tamanoImagen,
+    required this.espejo,
+    required this.destacados,
+    required this.zonasConAlerta,
+    required this.color,
+    required this.colorAlerta,
+    this.visibilidadMinima = 0.5,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Offset pos(int i) => aLienzo(puntos[i].x, puntos[i].y, size, tamanoImagen, espejo);
+    bool visible(int i) => puntos[i].v >= visibilidadMinima;
+
+    final enAlerta = <String>{};
+    for (final zona in zonasConAlerta) {
+      for (final s in _segmentosPorZona[zona] ?? const <List<int>>[]) {
+        enAlerta.add('${s[0]}-${s[1]}');
+      }
+    }
+
+    final base = Paint()
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..color = color.withValues(alpha: 0.9);
+    final alerta = Paint()
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round
+      ..color = colorAlerta;
+    final sombra = Paint()
+      ..strokeWidth = 9
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.black.withValues(alpha: 0.25);
+
+    for (final s in conexionesEsqueleto) {
+      if (!visible(s[0]) || !visible(s[1])) continue;
+      canvas.drawLine(pos(s[0]), pos(s[1]), sombra);
+      canvas.drawLine(pos(s[0]), pos(s[1]), enAlerta.contains('${s[0]}-${s[1]}') ? alerta : base);
+    }
+
+    final relleno = Paint()..color = Colors.white;
+    for (var i = 11; i < numPuntos; i++) {
+      if (!visible(i) || (i >= 17 && i <= 22)) continue; // se omiten dedos
+      final destacado = destacados.contains(i);
+      final borde = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = destacado ? 3.5 : 2.5
+        ..color = destacado ? color : color.withValues(alpha: 0.7);
+      final r = destacado ? 7.0 : 4.5;
+      canvas.drawCircle(pos(i), r, relleno);
+      canvas.drawCircle(pos(i), r, borde);
+    }
+    if (visible(nariz)) canvas.drawCircle(pos(nariz), 5, relleno);
+  }
+
+  @override
+  bool shouldRepaint(covariant PintorEsqueleto old) =>
+      !identical(old.puntos, puntos) || old.zonasConAlerta.length != zonasConAlerta.length || old.color != color;
+}

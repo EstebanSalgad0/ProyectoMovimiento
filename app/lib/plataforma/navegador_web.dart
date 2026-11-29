@@ -101,12 +101,18 @@ class _CamaraWeb implements CamaraNavegador {
   Widget vista() => HtmlElementView(viewType: _tipoVista);
 
   @override
-  void iniciar(void Function(CuadroDetectado? cuadro) alCuadro) {
+  void mostrarCompleta(bool completa) {
+    final ajuste = completa ? 'contain' : 'cover';
+    if (_js.video.style.objectFit != ajuste) _js.video.style.objectFit = ajuste;
+  }
+
+  @override
+  void iniciar(void Function(CuadroDetectado? cuadro, double? luz) alCuadro) {
     final anterior = _bucle;
     if (anterior != null) _pose.detenerBucle(anterior);
     _bucle = _pose.iniciarBucle(
       _js.video,
-      ((JSFloat32Array? datos, int ancho, int alto) => alCuadro(_cuadro(datos))).toJS,
+      ((JSFloat32Array? datos, int ancho, int alto, double luz) => alCuadro(_cuadro(datos), luz < 0 ? null : luz)).toJS,
     );
   }
 

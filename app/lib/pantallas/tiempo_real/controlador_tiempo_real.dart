@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../modelos/esqueleto.dart';
 import '../../modelos/resultado_analisis.dart';
 import '../../motor/analizador.dart';
+import '../../motor/encuadre.dart';
 import '../../motor/especificacion.dart';
 import '../../motor/metricas.dart';
 import '../../motor/puntos.dart';
@@ -92,6 +93,17 @@ class ControladorTiempoReal extends ChangeNotifier {
   Analizador? _analizador;
   final GrabadorEsqueleto _grabador = GrabadorEsqueleto();
   int _cuadrosEncuadrados = 0;
+
+  /// Guía de encuadre: qué corregir antes de empezar (ver motor/encuadre.dart).
+  final GuiaEncuadre _guia = GuiaEncuadre();
+  ConsejoEncuadre? consejo;
+
+  /// Con una recomendación (vista, distancia, luz) se espera hasta este tiempo
+  /// a que la persona la corrija; después se empieza igual.
+  static const esperaRecomendacion = Duration(seconds: 6);
+  int? _encuadradoDesdeMs;
+  TipoConsejo? _consejoHablado;
+  DateTime _ultimaVozConsejo = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _temporizador;
   DateTime _ultimoAvisoFaltantes = DateTime.fromMillisecondsSinceEpoch(0);
   bool _cerrado = false;
@@ -144,6 +156,10 @@ class ControladorTiempoReal extends ChangeNotifier {
     aviso = null;
     faltantes = const [];
     _cuadrosEncuadrados = 0;
+    _guia.reiniciar();
+    consejo = null;
+    _encuadradoDesdeMs = null;
+    _consejoHablado = null;
     reloj
       ..stop()
       ..reset();
@@ -157,11 +173,16 @@ class ControladorTiempoReal extends ChangeNotifier {
     switch (etapa) {
       case EtapaSesion.encuadre:
         faltantes = gruposFaltantes(f, vmin, ejercicio.puntosRequeridos);
+        _actualizarGuia(f);
         if (faltantes.isEmpty) {
+          final desde = _encuadradoDesdeMs ??= f.tMs;
           _cuadrosEncuadrados++;
-          if (_cuadrosEncuadrados >= 8) _iniciarCuentaRegresiva();
+          final c = consejo;
+          final esperar = c != null && !c.bloquea && f.tMs - desde < esperaRecomendacion.inMilliseconds;
+          if (_cuadrosEncuadrados >= 8 && !esperar) _iniciarCuentaRegresiva();
         } else {
           _cuadrosEncuadrados = 0;
+          _encuadradoDesdeMs = null;
         }
       case EtapaSesion.cuentaRegresiva:
         faltantes = gruposFaltantes(f, vmin, ejercicio.puntosRequeridos);
@@ -184,7 +205,7 @@ class ControladorTiempoReal extends ChangeNotifier {
           );
           _hablar('Completa el movimiento');
         }
-        if (!e.valido && faltantes.isNotEmpty) _avisarFaltantes();
+        if (!e.valido && faltantes.isNotEmpty) _avisarFaltantes(f);
         final l = limite;
         if (l != null && reloj.elapsed >= l) {
           _completarSerie('¡Tiempo!');
@@ -283,11 +304,42 @@ class ControladorTiempoReal extends ChangeNotifier {
     _hablar('${rep.numero}. ${fraseCorta(principal.mensaje)}', prioritario: true);
   }
 
-  void _avisarFaltantes() {
+  List<ConsejoEncuadre> _consejos(Fotograma f) {
+    final t = camara.tamanoImagen;
+    if (t == null) return const [];
+    return evaluarEncuadre(
+      fotograma: f,
+      ancho: t.width,
+      alto: t.height,
+      ejercicio: ejercicio,
+      globales: spec.globales,
+      luz: camara.luz,
+    );
+  }
+
+  void _actualizarGuia(Fotograma f) {
+    _guia.agregar(_consejos(f));
+    consejo = _guia.consejo;
+    final c = consejo;
+    if (c == null || c.tipo == _consejoHablado) return;
+    // Solo se marca como dicho si de verdad se dice: con la voz apagada o
+    // justo después de otra frase, queda pendiente para el próximo cuadro.
+    if (!vozActiva || !voz.disponible()) return;
+    final ahora = DateTime.now();
+    if (ahora.difference(_ultimaVozConsejo) < const Duration(seconds: 4)) return;
+    _consejoHablado = c.tipo;
+    _ultimaVozConsejo = ahora;
+    _hablar(c.voz);
+  }
+
+  /// Durante la serie: si dejan de verse partes, dice qué hacer (p. ej. "Aléjate
+  /// un poco" si se cortan las piernas o "Muévete al centro").
+  void _avisarFaltantes(Fotograma f) {
     final ahora = DateTime.now();
     if (ahora.difference(_ultimoAvisoFaltantes) < const Duration(seconds: 6)) return;
     _ultimoAvisoFaltantes = ahora;
-    _hablar('Aléjate un poco de la cámara');
+    final bloqueante = _consejos(f).where((c) => c.bloquea).firstOrNull;
+    _hablar(bloqueante?.voz ?? 'Aléjate un poco de la cámara');
   }
 
   void _avisar(AvisoEnVivo a) => aviso = a;

@@ -56,6 +56,14 @@ lib/plataforma/           interfaz Dart (Navegador) + implementación web (dart:
   la velocidad no importa).
 - **Tiempo real:** `CamaraPose` abre la cámara del navegador, muestra el video (como espejo si es la
   frontal) y entrega cada cuadro analizado; `ControladorTiempoReal` maneja la serie igual que antes.
+  Si la imagen es horizontal (webcam) y la vista vertical, se muestra completa con franjas en vez de
+  recortarla, para que la persona vea lo mismo que el modelo.
+- **Guía de encuadre** (`motor/encuadre.dart`): antes de empezar revisa cada cuadro y dice qué corregir,
+  con texto y voz: no te vemos, se te cortan las piernas o la cabeza (aléjate o inclina la cámara),
+  estás al borde o descentrado, estás muy lejos, gírate de costado / ponte de frente según el ejercicio,
+  falta luz (brillo medido en el navegador) o no te vemos con claridad. Los consejos se suavizan en el
+  tiempo para que no parpadeen. Los que impiden analizar bloquean el inicio; las recomendaciones (vista,
+  distancia, luz) esperan hasta 6 s a que se corrijan y luego se empieza igual.
 - **Videos:** se analizan en el navegador (`AnalisisVideoServicio`): se recorre el video a 12 cuadros
   por segundo (igual que el servidor), se pasa por el mismo motor del tiempo real y se graba el esqueleto
   para **Revisar movimiento**. El video no se sube a ningún servidor.
@@ -113,7 +121,7 @@ python tool/generar_iconos.py                                 # íconos web (pes
 
 ```bash
 flutter analyze
-flutter test                                  # motor, modelos, servicios, datos demo y flujos (100)
+flutter test                                  # motor, modelos, servicios, datos demo y flujos (117)
 flutter test test_capturas --update-goldens   # regenera ../docs/capturas
 ```
 

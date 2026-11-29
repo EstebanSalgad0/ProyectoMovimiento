@@ -6,7 +6,7 @@ import 'package:medicina_app/plataforma/navegador_memoria.dart';
 
 /// Cámara simulada: la prueba entrega los cuadros a mano.
 class _CamaraFalsa implements CamaraNavegador {
-  void Function(CuadroDetectado? cuadro)? alCuadro;
+  void Function(CuadroDetectado? cuadro, double? luz)? alCuadro;
 
   @override
   int get ancho => 640;
@@ -17,7 +17,9 @@ class _CamaraFalsa implements CamaraNavegador {
   @override
   Widget vista() => const SizedBox();
   @override
-  void iniciar(void Function(CuadroDetectado? cuadro) alCuadro) => this.alCuadro = alCuadro;
+  void mostrarCompleta(bool completa) {}
+  @override
+  void iniciar(void Function(CuadroDetectado? cuadro, double? luz) alCuadro) => this.alCuadro = alCuadro;
   @override
   void cerrar() {}
 }
@@ -53,7 +55,7 @@ void main() {
     final paso = (1000 / fps).round();
     for (var t = 0; t <= segundos * 1000; t += paso) {
       fijarReloj(t);
-      nav.camara.alCuadro!(null);
+      nav.camara.alCuadro!(null, null);
       await Future<void>.delayed(Duration.zero);
     }
   }
@@ -87,6 +89,15 @@ void main() {
     await simular(c, nav, reloj, 20, 10);
     expect(c.modeloActivo, ModeloPose.preciso);
     expect(nav.modelosCargados, [ModeloPose.preciso]);
+    c.dispose();
+  });
+
+  test('una medición de brillo fallida deja el brillo como desconocido', () async {
+    final (c, nav, _) = await crear(ModeloPose.preciso);
+    nav.camara.alCuadro!(null, 0.1);
+    expect(c.luz, 0.1);
+    nav.camara.alCuadro!(null, null);
+    expect(c.luz, isNull, reason: 'no se conserva un "oscuro" que ya no vale');
     c.dispose();
   });
 

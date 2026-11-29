@@ -1,12 +1,15 @@
 {
-    "name": "medicina_app",
-    "short_name": "medicina_app",
+    "name": "Movimiento — Análisis de movimiento con IA",
+    "short_name": "Movimiento",
     "start_url": ".",
+    "scope": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#14285E",
+    "theme_color": "#14285E",
+    "description": "Cuenta repeticiones, evalúa tu técnica y te corrige en tiempo real con la cámara. El análisis se hace en tu dispositivo.",
+    "lang": "es",
+    "orientation": "portrait",
+    "categories": ["health", "fitness", "medical"],
     "prefer_related_applications": false,
     "icons": [
         {

@@ -3,10 +3,24 @@ servidor/venv/
 servidor/__pycache__/
 *.pyc
 
-# Flutter / Android
+# Flutter
 app/build/
 app/.dart_tool/
 app/.idea/
-app/android/.gradle/
-app/android/local.properties
-app/ios/Pods/
+# Capturas: diferencias generadas por pruebas golden
+app/test_capturas/failures/
+
+# Docker: configuración local (IP, puertos)
+.env
+
+# Validación: los videos son personales y no se suben a GitHub
+validacion/videos/*
+!validacion/videos/.gitkeep
+validacion/.cache/
+validacion/resultados/
+validacion/demo/
+
+# Pruebas de punta a punta: cámara simulada (se genera) y capturas
+e2e/camara/
+e2e/resultados/
+e2e/.perfil/

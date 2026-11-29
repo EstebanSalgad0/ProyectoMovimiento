@@ -8,6 +8,8 @@
 #                            mide el modelo con los videos de validacion/
 set -e
 cd "$(dirname "$0")"
+# Para que la validación pueda escribir en ./validacion con tu usuario (Linux).
+UID_LOCAL=$(id -u); GID_LOCAL=$(id -g); export UID_LOCAL GID_LOCAL
 
 if ! docker info >/dev/null 2>&1; then
   echo "Docker no está corriendo. Ábrelo y vuelve a intentarlo." >&2

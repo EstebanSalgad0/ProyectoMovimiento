@@ -54,9 +54,10 @@ $ip = (Get-NetIPConfiguration |
 if (-not $ip) { $ip = '127.0.0.1' }
 
 # .env: se conserva lo que haya y se actualiza la IP.
+# @(...) asegura una lista aunque quede una sola línea (si no, += la concatena).
 $lineas = @()
-if (Test-Path .env) { $lineas = Get-Content .env | Where-Object { $_ -notmatch '^IP_LAN=' } }
-elseif (Test-Path .env.example) { $lineas = Get-Content .env.example | Where-Object { $_ -notmatch '^IP_LAN=' } }
+if (Test-Path .env) { $lineas = @(Get-Content .env | Where-Object { $_ -notmatch '^IP_LAN=' }) }
+elseif (Test-Path .env.example) { $lineas = @(Get-Content .env.example | Where-Object { $_ -notmatch '^IP_LAN=' }) }
 $lineas += "IP_LAN=$ip"
 Set-Content -Path .env -Value $lineas -Encoding utf8
 

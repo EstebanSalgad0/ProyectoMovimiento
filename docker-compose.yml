@@ -76,6 +76,9 @@ services:
       dockerfile: docker/e2e/Dockerfile
     depends_on:
       - web
+    environment:
+      # Mismo puerto que usa Caddy dentro de "web".
+      URL_APP: https://web:${PUERTO_HTTPS:-8443}/
     shm_size: "1gb"
     volumes:
       - ./e2e/resultados:/e2e/resultados
@@ -89,6 +92,11 @@ services:
       dockerfile: docker/servidor/Dockerfile
       target: servidor
     entrypoint: ["python", "validar.py"]
+    # Escribe en ./validacion: en Linux se corre con el usuario dueño de la
+    # carpeta (levantar.sh exporta UID_LOCAL/GID_LOCAL); en Windows y macOS da igual.
+    user: "${UID_LOCAL:-1000}:${GID_LOCAL:-1000}"
+    environment:
+      HOME: /tmp
     volumes:
       - ./validacion:/proyecto/validacion
       - ./compartido:/proyecto/compartido:ro

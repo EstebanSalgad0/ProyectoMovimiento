@@ -40,30 +40,33 @@ class EvaluacionesNavegador implements EvaluacionesServicio {
     }
   }
 
-  Future<void> _escribir(String usuario, List<EvaluacionFuncional> lista) =>
-      _nav.escribirTexto(clave(usuario), jsonEncode([for (final e in lista) e.toJson()]));
+  final _cola = ColaEscrituras();
+
+  /// Lee la lista, la modifica y la guarda, en orden con las demás escrituras.
+  Future<void> _modificar(
+    String usuario,
+    List<EvaluacionFuncional> Function(List<EvaluacionFuncional> actuales) cambio,
+  ) => _cola.enOrden(clave(usuario), () async {
+    final nuevas = cambio(await obtener(usuario));
+    await _nav.escribirTexto(clave(usuario), jsonEncode([for (final e in nuevas) e.toJson()]));
+  });
 
   @override
-  Future<void> guardar(EvaluacionFuncional evaluacion) async {
-    final actuales = await obtener(evaluacion.usuario);
-    await _escribir(evaluacion.usuario, [evaluacion, ...actuales.where((e) => e.id != evaluacion.id)]);
-  }
+  Future<void> guardar(EvaluacionFuncional evaluacion) =>
+      _modificar(evaluacion.usuario, (actuales) => [evaluacion, ...actuales.where((e) => e.id != evaluacion.id)]);
 
   @override
-  Future<void> guardarVarias(String usuario, List<EvaluacionFuncional> evaluaciones) async {
+  Future<void> guardarVarias(String usuario, List<EvaluacionFuncional> evaluaciones) {
     final ids = {for (final e in evaluaciones) e.id};
-    final actuales = await obtener(usuario);
-    await _escribir(usuario, [...evaluaciones, ...actuales.where((e) => !ids.contains(e.id))]);
+    return _modificar(usuario, (actuales) => [...evaluaciones, ...actuales.where((e) => !ids.contains(e.id))]);
   }
 
   @override
-  Future<void> eliminar(String usuario, String id) async {
-    final actuales = await obtener(usuario);
-    await _escribir(usuario, actuales.where((e) => e.id != id).toList());
-  }
+  Future<void> eliminar(String usuario, String id) =>
+      _modificar(usuario, (actuales) => actuales.where((e) => e.id != id).toList());
 
   @override
-  Future<void> borrarTodo(String usuario) => _nav.borrar(clave(usuario));
+  Future<void> borrarTodo(String usuario) => _cola.enOrden(clave(usuario), () => _nav.borrar(clave(usuario)));
 }
 
 class EvaluacionesMemoria implements EvaluacionesServicio {

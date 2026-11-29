@@ -163,7 +163,7 @@ según [validacion/README.md](validacion/README.md) y ejecuten `.\levantar.ps1 -
 ```bash
 cd servidor && pip install -r requirements-dev.txt && pytest      # 45 tests
 cd app && flutter analyze && flutter test                         # 101 tests
-cd e2e && node ejecutar.mjs                                       # 4 pruebas de punta a punta (ver e2e/README.md)
+cd e2e && node ejecutar.mjs                                       # 5 pruebas de punta a punta (ver e2e/README.md)
 cd app && flutter test test_capturas --update-goldens             # regenera docs/capturas (pantallas y animaciones)
 ```
 

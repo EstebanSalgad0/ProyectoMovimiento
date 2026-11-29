@@ -9,6 +9,7 @@ la recorren como un usuario:
 | `02_entrenar_en_vivo` | Cuenta demo → Entrenar en vivo → Sentadilla: la serie empieza sola, cuenta al menos 3 repeticiones y muestra el resultado. |
 | `03_analizar_video` | Graba un video webm, lo elige en "Analizar video", lo analiza en el navegador (≥ 2 de ~3 repeticiones) y abre la revisión con el video guardado. |
 | `04_escritorio` | En pantalla ancha la app se ve centrada con el panel de presentación (y el panel es accesible). |
+| `05_sin_conexion` | Tras la primera visita, el service worker guardó la app y el motor gráfico, y la app abre sin red. |
 
 No usan dependencias: Node 22+ controla Chromium con el protocolo DevTools (`lib/cdp.mjs`). La
 interfaz se lee con el árbol de accesibilidad de Flutter (`lib/app.mjs`).
@@ -42,3 +43,5 @@ Variables: `URL_APP`, `CAMARA` (archivo `.y4m`) y `CHROME` (ruta del navegador).
 - Si una prueba falla, se guarda `<prueba>_falla.png` y se muestran los errores de la consola.
 - Las excepciones de la página se informan aunque la prueba pase (así apareció y se corrigió un error
   sin capturar al cerrar la animación de bienvenida).
+- La prueba sin conexión destapó que el service worker por defecto de Flutter se daba de baja y
+  reemplazaba al de la app: por eso `web/flutter_bootstrap.js` arranca Flutter sin él.

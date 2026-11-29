@@ -59,11 +59,22 @@
       carga.classList.add('oculta');
       setTimeout(function () { carga.remove(); }, 400);
     });
-    // Copia sin conexión de la app y del modelo de detección.
+    // Copia sin conexión de la app y del modelo de detección. Tras registrar el
+    // service worker se le envía lo que ya cargó esta visita, así la app abre
+    // sin conexión desde la primera vez.
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      var precargar = function () {
+        navigator.serviceWorker.ready.then(function (reg) {
+          var urls = performance.getEntriesByType('resource').map(function (e) { return e.name; });
+          urls.push(location.href);
+          if (reg.active) reg.active.postMessage({ tipo: 'precargar', urls: urls });
+        });
+      };
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('Service worker', e); });
       });
+      window.addEventListener('flutter-first-frame', function () { setTimeout(precargar, 3000); });
+      window.addEventListener('pagehide', precargar);
     }
   </script>
   <script src="flutter_bootstrap.js" async></script>

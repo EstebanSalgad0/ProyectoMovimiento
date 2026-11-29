@@ -92,6 +92,15 @@ void main() {
     c.dispose();
   });
 
+  test('una medición de brillo fallida deja el brillo como desconocido', () async {
+    final (c, nav, _) = await crear(ModeloPose.preciso);
+    nav.camara.alCuadro!(null, 0.1);
+    expect(c.luz, 0.1);
+    nav.camara.alCuadro!(null, null);
+    expect(c.luz, isNull, reason: 'no se conserva un "oscuro" que ya no vale');
+    c.dispose();
+  });
+
   test('si el usuario eligió "Preciso", no cambia aunque el equipo sea lento', () async {
     final (c, nav, reloj) = await crear(ModeloPose.preciso);
     await simular(c, nav, reloj, 4, 8);

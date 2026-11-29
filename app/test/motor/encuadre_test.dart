@@ -102,6 +102,26 @@ void main() {
     expect(c.first.bloquea, isTrue);
   });
 
+  test('tobillos visibles pero ya fuera de la imagen (dentro del margen del navegador): cortado', () {
+    const tobillosYPies = {27, 28, 29, 30, 31, 32};
+    final fuera = _transformar(
+      _cuadro('sentadilla_lateral_correcta'),
+      (i, p) => tobillosYPies.contains(i) ? Punto(p.x, _alto * 1.03, p.z, 0.99) : p,
+    );
+    final c = evaluar(fuera, sentadilla);
+    expect(c.first, TipoConsejo.cortadoAbajo);
+    expect(c, isNot(contains(TipoConsejo.muyLejos)));
+  });
+
+  test('de costado, el lado lejano tapado no cuenta como poca claridad', () {
+    // Lado izquierdo (índices impares 11, 13, 15, 23, 25, 27…) bien visible; el derecho, tapado.
+    final deCostado = _transformar(
+      _cuadro('sentadilla_lateral_correcta'),
+      (i, p) => i >= 11 && i.isEven ? Punto(p.x, p.y, p.z, 0) : Punto(p.x, p.y, p.z, 0.95),
+    );
+    expect(evaluar(deCostado, sentadilla), isNot(contains(TipoConsejo.pocaClaridad)));
+  });
+
   test('persona al borde de la imagen: muévete al centro', () {
     final aUnLado = _transformar(_cuadro('sentadilla_lateral_correcta'), (_, p) => Punto(p.x + 290, p.y, p.z, p.v));
     expect(evaluar(aUnLado, sentadilla), contains(TipoConsejo.descentrado));

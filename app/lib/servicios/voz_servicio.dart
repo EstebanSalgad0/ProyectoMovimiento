@@ -29,12 +29,14 @@ class VozServicio {
     }
   }
 
+  /// Si ahora se puede hablar sin interrumpir lo último que se dijo.
+  bool disponible({Duration espera = const Duration(seconds: 2)}) => DateTime.now().difference(_ultima) >= espera;
+
   /// Habla [texto]. Si [prioritario] es falso y se habló hace poco, se omite
   /// para no saturar al usuario.
   Future<void> decir(String texto, {bool prioritario = false, Duration espera = const Duration(seconds: 2)}) async {
-    final ahora = DateTime.now();
-    if (!prioritario && ahora.difference(_ultima) < espera) return;
-    _ultima = ahora;
+    if (!prioritario && !disponible(espera: espera)) return;
+    _ultima = DateTime.now();
     await _preparar();
     if (!_listo) return;
     try {

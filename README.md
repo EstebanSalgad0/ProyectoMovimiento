@@ -98,7 +98,7 @@ por partes, con un comando:
 |-------|--------|-----------|
 | `web` | App web compilada y servida con HTTPS (Caddy) | <https://localhost:8443> y `https://<IP del PC>:8443` desde el celular |
 | `servidor` | API Python con el mismo motor y modelo (opcional para la app) | <http://localhost:8000/docs> |
-| `pruebas-app`, `pruebas-servidor` | Pruebas automáticas de cada parte | `.\levantar.ps1 -Pruebas` |
+| `pruebas-app`, `pruebas-servidor`, `e2e` | Pruebas automáticas de cada parte y de punta a punta (Chromium con cámara simulada, [guía](e2e/README.md)) | `.\levantar.ps1 -Pruebas` |
 | `validacion` | Mide el modelo con videos anotados ([guía](validacion/README.md)) | `.\levantar.ps1 -Validar` |
 
 - El script detecta la IP del computador en la red Wi-Fi y la guarda en `.env` (ver `.env.example`).
@@ -162,7 +162,8 @@ según [validacion/README.md](validacion/README.md) y ejecuten `.\levantar.ps1 -
 
 ```bash
 cd servidor && pip install -r requirements-dev.txt && pytest      # 45 tests
-cd app && flutter analyze && flutter test                         # 100 tests
+cd app && flutter analyze && flutter test                         # 101 tests
+cd e2e && node ejecutar.mjs                                       # 4 pruebas de punta a punta (ver e2e/README.md)
 cd app && flutter test test_capturas --update-goldens             # regenera docs/capturas (pantallas y animaciones)
 ```
 

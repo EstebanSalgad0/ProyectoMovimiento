@@ -19,3 +19,8 @@ validacion/videos/*
 validacion/.cache/
 validacion/resultados/
 validacion/demo/
+
+# Pruebas de punta a punta: cámara simulada (se genera) y capturas
+e2e/camara/
+e2e/resultados/
+e2e/.perfil/

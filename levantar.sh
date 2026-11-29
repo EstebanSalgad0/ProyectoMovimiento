@@ -21,13 +21,20 @@ case "${1:-}" in
     docker compose --profile validacion build validacion
     exec docker compose --profile validacion run --rm validacion "$@" ;;
   pruebas)
-    docker compose --profile pruebas build pruebas-app pruebas-servidor
-    echo "\n== Pruebas de la app =="
+    docker compose --profile pruebas build web servidor pruebas-app pruebas-servidor e2e
+    echo "
+== Pruebas de la app =="
     app=0; docker compose --profile pruebas run --rm pruebas-app || app=$?
-    echo "\n== Pruebas del servidor =="
+    echo "
+== Pruebas del servidor =="
     servidor=0; docker compose --profile pruebas run --rm pruebas-servidor || servidor=$?
-    if [ "$app" -eq 0 ] && [ "$servidor" -eq 0 ]; then echo "\nTodo bien."; exit 0; fi
-    echo "\nFallaron pruebas (app: $app, servidor: $servidor)." >&2
+    echo "
+== Pruebas de punta a punta (Chromium + cámara simulada) =="
+    e2e=0; docker compose --profile pruebas run --rm e2e || e2e=$?
+    if [ "$app" -eq 0 ] && [ "$servidor" -eq 0 ] && [ "$e2e" -eq 0 ]; then echo "
+Todo bien."; exit 0; fi
+    echo "
+Fallaron pruebas (app: $app, servidor: $servidor, punta a punta: $e2e). Capturas en e2e/resultados." >&2
     exit 1 ;;
 esac
 

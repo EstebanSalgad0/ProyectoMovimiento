@@ -15,3 +15,5 @@ docs
 **/.ruff_cache
 **/*.pyc
 app/.flutter-plugins*
+e2e/camara
+e2e/resultados

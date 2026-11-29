@@ -16,6 +16,7 @@
 #   servidor  API Python con el mismo motor y modelo → http://localhost:8000/docs
 #             (también en https://<host>:8443/api/…). Opcional para la app.
 #   pruebas-* pruebas automáticas de cada parte (perfil "pruebas").
+#   e2e       Chromium con cámara simulada recorre la app entera (perfil "pruebas").
 #   validacion mide qué tan bien acierta el modelo con videos anotados (perfil "validacion").
 
 name: movimiento
@@ -66,6 +67,18 @@ services:
       context: .
       dockerfile: docker/servidor/Dockerfile
       target: pruebas
+
+  # Pruebas de punta a punta: Chromium con cámara simulada recorre la app de "web".
+  e2e:
+    profiles: [pruebas]
+    build:
+      context: .
+      dockerfile: docker/e2e/Dockerfile
+    depends_on:
+      - web
+    shm_size: "1gb"
+    volumes:
+      - ./e2e/resultados:/e2e/resultados
 
   # Validación del modelo con videos anotados (ver validacion/README.md):
   #   docker compose --profile validacion run --rm validacion [--demo | --modelo lite | --codigos]

@@ -248,7 +248,14 @@ class _Reproductor extends ChangeNotifier {
     final codec = _codec;
     if (codec == null || _descartado || _pausado) return;
     final gen = _generacion;
-    final frame = await codec.getNextFrame();
+    final ui.FrameInfo frame;
+    try {
+      frame = await codec.getNextFrame();
+    } catch (_) {
+      // El códec se cerró mientras decodificaba (se salió de la pantalla): en
+      // el navegador llega como "AbortError" y no debe quedar sin capturar.
+      return;
+    }
     if (_descartado || gen != _generacion) {
       frame.image.dispose();
       return;

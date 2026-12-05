@@ -1,7 +1,7 @@
 # Propuesta de mejoras — Proyecto Movimiento (hacia TRL 3–4)
 
-Este documento resume (1) qué problemas tenía el prototipo original, (2) qué se resolvió en la rama
-`claude/determined-gauss-b67w19` y (3) qué mejoras se proponen a continuación, ordenadas por impacto.
+Este documento resume (1) qué problemas tenía el prototipo original, (2) qué se resolvió en la versión 2
+(app y servidor rediseñados) y (3) qué mejoras se proponen a continuación, ordenadas por impacto.
 El paso a paso para ejecutarlas está en [`PLAN_IMPLEMENTACION.md`](PLAN_IMPLEMENTACION.md).
 
 > Los umbrales del análisis son valores iniciales razonables, **no validados clínicamente**. Antes de un

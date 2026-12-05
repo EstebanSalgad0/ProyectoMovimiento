@@ -27,7 +27,8 @@ void main() {
         final s = generarSerie(spec, e, repeticiones: 5, calidad: 0.2, azar: Random(semilla));
         peor = min(peor, s.resultado['puntaje'] as int);
       }
-      expect(peor, lessThan(95), reason: e);
+      // Al menos una corrección (una leve resta 5 puntos).
+      expect(peor, lessThanOrEqualTo(95), reason: e);
     }
   });
 }

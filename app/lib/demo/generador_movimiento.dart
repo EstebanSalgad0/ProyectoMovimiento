@@ -284,7 +284,10 @@ SerieSintetica generarSerie(
       for (var i = 0; i < repeticiones; i++) {
         picos.add((corto ? 78 : 45) + jit(6));
       }
-      linea = _LineaTiempo.crear(165, picos, azar, ida: 1.2, sosten: 0.2, vuelta: 1.4, pausa: 0.6);
+      // Un curl corto tampoco extiende del todo al bajar. De frente, la
+      // flexión de arriba no se mide (el antebrazo apunta a la cámara), pero
+      // la extensión incompleta sí.
+      linea = _LineaTiempo.crear(corto ? 145 : 165, picos, azar, ida: 1.2, sosten: 0.2, vuelta: 1.4, pausa: 0.6);
       pose = (c) => _curlFrontal(c, balanceo * (165 - c) / 120);
     case 'press_hombros_sentado':
       final corto = falla(0.8);

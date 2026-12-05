@@ -35,7 +35,7 @@ Vista recomendada: **frontal**.
 
 | Código | Error | Vista | Qué significa |
 |---|---|---|---|
-| `CU_RANGO_ARRIBA` | Recorrido incompleto arriba | ambas | Flexiona más el codo y lleva la mano hacia el hombro. |
+| `CU_RANGO_ARRIBA` | Recorrido incompleto arriba | lateral | Flexiona más el codo y lleva la mano hacia el hombro. |
 | `CU_EXTENSION` | Extensión incompleta | ambas | Extiende completamente los brazos al bajar el peso. |
 | `CU_CODO_DESPEGADO` | Codos se despegan del torso | ambas | Mantén los codos pegados al costado; mueve solo el antebrazo. |
 | `CU_ASIMETRIA` | Brazos desiguales | ambas | Sube ambos brazos al mismo ritmo y a la misma altura. |

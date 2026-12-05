@@ -195,6 +195,8 @@ inicio**.
 - [Plan de implementación](docs/PLAN_IMPLEMENTACION.md): fases hacia TRL 4–5 con tareas y criterios de
   aceptación.
 - [Despliegue](docs/DESPLIEGUE.md): publicación en Cloudflare Pages y preparación para la feria.
+- [Trazabilidad](docs/TRAZABILIDAD.md): dónde revisar el estado, las versiones, las visitas y la
+  telemetría anónima.
 
 ## Autores
 

@@ -149,6 +149,15 @@ abstract class Navegador {
 
   /// Descarga o comparte un archivo generado por la app.
   Future<void> entregarArchivo(String nombre, Uint8List bytes, {required String tipo, required String titulo});
+
+  // Telemetría anónima (ver docs/TRAZABILIDAD.md)
+  /// Activa o desactiva el envío de eventos. [instalacion]: identificador al
+  /// azar de este navegador (no de la persona).
+  void configurarTelemetria({required bool activa, required String instalacion, required String version});
+
+  /// Registra un evento anónimo; se envía en lotes. Sin efecto si el envío
+  /// está desactivado o fuera del sitio publicado.
+  void registrarEvento(String tipo, [Map<String, Object?> datos = const {}]);
 }
 
 /// Implementación según la plataforma: navegador real en la web, memoria en

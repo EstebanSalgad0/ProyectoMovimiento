@@ -39,7 +39,8 @@ cámara) están en [`app/web/_headers`](../app/web/_headers), con las mismas reg
 3. **Token:** abrir <https://dash.cloudflare.com/profile/api-tokens> → **Create Token** → al final,
    *Create Custom Token* → **Get started**:
    - Nombre: `GitHub Actions - Proyecto Movimiento`
-   - Permisos: **Account → Cloudflare Pages → Edit**
+   - Permisos: **Account → Cloudflare Pages → Edit** y **Account → D1 → Edit** (base de la telemetría,
+     ver [TRAZABILIDAD.md](TRAZABILIDAD.md))
    - Recursos de la cuenta: *Include → tu cuenta*
    - *Continue to summary* → *Create Token* → copiar el token (se muestra una sola vez).
 4. **Secretos en GitHub** (desde la carpeta del proyecto; cada comando pide pegar el valor):
@@ -65,6 +66,11 @@ cd app && flutter build web --release --no-web-resources-cdn --no-wasm-dry-run &
 npx wrangler login
 npx wrangler pages deploy app/build/web --project-name=proyecto-movimiento --branch=main
 ```
+
+## Estado, versiones y telemetría
+
+Dónde revisar si la app está en línea, qué versión está publicada, las visitas y la telemetría anónima
+(carga del modelo, rendimiento, errores, ejercicios): [TRAZABILIDAD.md](TRAZABILIDAD.md).
 
 ## Antes y durante la feria
 

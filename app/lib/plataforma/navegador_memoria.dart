@@ -79,6 +79,22 @@ class NavegadorMemoria implements Navegador {
   @override
   Future<void> entregarArchivo(String nombre, Uint8List bytes, {required String tipo, required String titulo}) async =>
       entregados.add((nombre, bytes));
+
+  /// Telemetría: configuración vigente y eventos registrados (para las pruebas).
+  ({bool activa, String instalacion, String version})? telemetria;
+  final List<(String, Map<String, Object?>)> eventos = [];
+
+  @override
+  void configurarTelemetria({required bool activa, required String instalacion, required String version}) {
+    telemetria = (activa: activa, instalacion: instalacion, version: version);
+    if (!activa) eventos.clear();
+  }
+
+  @override
+  void registrarEvento(String tipo, [Map<String, Object?> datos = const {}]) {
+    if (telemetria?.activa == false) return;
+    eventos.add((tipo, datos));
+  }
 }
 
 final Navegador navegador = NavegadorMemoria();

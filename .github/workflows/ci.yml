@@ -42,7 +42,8 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - name: Compilar la app web
-        run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+        # COMMIT: la app lo informa en la telemetría (qué publicación generó cada evento).
+        run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --dart-define=COMMIT=${{ github.event.pull_request.head.sha || github.sha }}
       # La misma compilación que se probó es la que se publica (job "publicar").
       - name: Guardar la app compilada
         uses: actions/upload-artifact@v4
@@ -74,14 +75,26 @@ jobs:
           path: e2e/resultados
           if-no-files-found: ignore
 
+  # API en Cloudflare (telemetría): pruebas con Node, sin dependencias.
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test cloudflare/pruebas/telemetria.test.mjs
+
   # Publica la app en Cloudflare Pages (ver docs/DESPLIEGUE.md), solo si pasaron
-  # las pruebas de la app y las de punta a punta:
+  # todas las pruebas:
   #   - push a main      → producción: https://proyecto-movimiento.pages.dev
   #   - pull request     → vista previa: https://<rama>.proyecto-movimiento.pages.dev
+  # Junto con la app se publican las funciones de cloudflare/functions (API de
+  # telemetría) enlazadas a la base D1 (ver docs/TRAZABILIDAD.md).
   # Sin los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID (o en PRs desde
   # forks) se omite sin fallar.
   publicar:
-    needs: [app, docker]
+    needs: [app, docker, cloudflare]
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
@@ -92,9 +105,10 @@ jobs:
       cancel-in-progress: true
     environment:
       name: ${{ github.event_name == 'push' && 'produccion' || 'vista-previa' }}
-      url: ${{ steps.publicar.outputs.pages-deployment-alias-url || steps.publicar.outputs.deployment-url }}
+      url: ${{ github.event_name == 'push' && 'https://proyecto-movimiento.pages.dev' || steps.publicar.outputs.pages-deployment-alias-url || steps.publicar.outputs.deployment-url }}
     env:
       PROYECTO: proyecto-movimiento
+      BASE_D1: movimiento-telemetria
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
@@ -107,6 +121,10 @@ jobs:
             echo "::notice::Faltan los secretos de Cloudflare: no se publica (ver docs/DESPLIEGUE.md)."
             echo "listas=no" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/checkout@v4
+        if: steps.credenciales.outputs.listas == 'si'
+        with:
+          sparse-checkout: cloudflare
       - name: Descargar la app compilada
         if: steps.credenciales.outputs.listas == 'si'
         uses: actions/download-artifact@v4
@@ -121,6 +139,51 @@ jobs:
           else
             npx --yes wrangler@4 pages project create "$PROYECTO" --production-branch=main
           fi
+      # Si el token no tiene el permiso de D1, se publica igual, sin guardar
+      # la telemetría (la app no se entera).
+      - name: Base de datos de telemetría (D1)
+        id: d1
+        if: steps.credenciales.outputs.listas == 'si'
+        run: |
+          buscar() { npx --yes wrangler@4 d1 list --json 2>/dev/null | jq -r --arg n "$BASE_D1" '.[] | select(.name == $n) | .uuid' 2>/dev/null; }
+          if ! npx --yes wrangler@4 d1 list --json > /dev/null; then
+            echo "::warning::Sin acceso a D1: el token necesita el permiso 'D1 → Edit' (ver docs/TRAZABILIDAD.md). Se publica sin guardar la telemetría."
+            exit 0
+          fi
+          id=$(buscar || true)
+          if [ -z "$id" ]; then
+            npx --yes wrangler@4 d1 create "$BASE_D1"
+            id=$(buscar || true)
+          fi
+          if [ -z "$id" ]; then
+            echo "::warning::No se encontró la base $BASE_D1. Se publica sin guardar la telemetría."
+            exit 0
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - name: Configuración de las funciones (wrangler.toml)
+        if: steps.credenciales.outputs.listas == 'si'
+        working-directory: cloudflare
+        env:
+          D1_ID: ${{ steps.d1.outputs.id }}
+        run: |
+          {
+            echo "name = \"$PROYECTO\""
+            echo 'pages_build_output_dir = "../web"'
+            echo 'compatibility_date = "2026-06-01"'
+            if [ -n "$D1_ID" ]; then
+              echo
+              echo '[[d1_databases]]'
+              echo 'binding = "DB"'
+              echo "database_name = \"$BASE_D1\""
+              echo "database_id = \"$D1_ID\""
+              echo 'migrations_dir = "migraciones"'
+            fi
+          } > wrangler.toml
+          cat wrangler.toml
+      - name: Aplicar la estructura de la base (migraciones)
+        if: steps.d1.outputs.id != ''
+        working-directory: cloudflare
+        run: npx --yes wrangler@4 d1 migrations apply "$BASE_D1" --remote
       - name: Publicar en Cloudflare Pages
         id: publicar
         if: steps.credenciales.outputs.listas == 'si'
@@ -129,17 +192,28 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4"
+          workingDirectory: cloudflare
           command: >-
-            pages deploy web
+            pages deploy ../web
             --project-name=${{ env.PROYECTO }}
             --branch=${{ github.head_ref || github.ref_name }}
             --commit-hash=${{ github.event.pull_request.head.sha || github.sha }}
             --commit-dirty=true
-      - name: Dirección publicada
+      - name: Revisar la API publicada
         if: steps.credenciales.outputs.listas == 'si'
+        env:
+          URL_PUBLICADA: ${{ steps.publicar.outputs.deployment-url }}
         run: |
+          salud=""
+          for i in 1 2 3 4 5 6; do
+            if salud=$(curl -fsS "$URL_PUBLICADA/api/salud"); then break; fi
+            sleep 10
+          done
+          echo "$salud"
+          echo "$salud" | jq -e '.estado' > /dev/null
           {
             echo "### App publicada"
-            echo "- Esta versión: ${{ steps.publicar.outputs.deployment-url }}"
+            echo "- Esta versión: $URL_PUBLICADA"
             echo "- Dirección de la rama: ${{ steps.publicar.outputs.pages-deployment-alias-url }}"
+            echo "- Estado de la API: \`$salud\`"
           } >> "$GITHUB_STEP_SUMMARY"

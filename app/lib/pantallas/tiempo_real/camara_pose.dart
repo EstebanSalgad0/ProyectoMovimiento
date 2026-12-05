@@ -59,6 +59,9 @@ class CamaraPose extends ChangeNotifier {
   int? _inicioMedicionMs;
   bool _cambiandoModelo = false;
 
+  /// Cuándo quedó lista la cámara (para la telemetría de rendimiento).
+  int? _listaDesdeMs;
+
   int _ahoraMs() => _relojMs?.call() ?? _base.elapsedMilliseconds;
 
   EstadoCamara estado = EstadoCamara.iniciando;
@@ -134,6 +137,7 @@ class CamaraPose extends ChangeNotifier {
       return;
     }
     // El modelo y la cámara se preparan a la vez.
+    final t0 = _ahoraMs();
     final modeloListo = _navegador.prepararModelo(modeloActivo);
     await _abrir(preferirFrontal);
     try {
@@ -143,6 +147,14 @@ class CamaraPose extends ChangeNotifier {
       _fallar(e);
       return;
     }
+    _navegador.registrarEvento('modelo_cargado', {
+      'modelo': modeloActivo.name,
+      'delegado': delegado,
+      'ms': _ahoraMs() - t0,
+      'automatico': modelo == ModeloPose.automatico,
+      'motivo': 'inicio',
+    });
+    _listaDesdeMs = _ahoraMs();
     if (_cerrado) return;
     _numCamaras = await _navegador.contarCamaras();
     _notificar();
@@ -181,6 +193,7 @@ class CamaraPose extends ChangeNotifier {
       TipoFalloCamara.noSoportada || TipoFalloCamara.otro => EstadoCamara.error,
     };
     mensajeError = e.mensaje;
+    _navegador.registrarEvento('camara_fallo', {'tipo': e.tipo.name});
     _notificar();
   }
 
@@ -223,6 +236,12 @@ class CamaraPose extends ChangeNotifier {
           delegado = d;
           modeloActivo = ModeloPose.liviano;
           cambioAModeloRapido = true;
+          _navegador.registrarEvento('modelo_cargado', {
+            'modelo': ModeloPose.liviano.name,
+            'delegado': d,
+            'automatico': true,
+            'motivo': 'equipo_lento',
+          });
           cuadrosPorSegundo = 0;
           _notificar();
         })
@@ -273,6 +292,15 @@ class CamaraPose extends ChangeNotifier {
 
   @override
   void dispose() {
+    final desde = _listaDesdeMs;
+    if (desde != null && cuadrosPorSegundo > 0) {
+      _navegador.registrarEvento('rendimiento', {
+        'modelo': modeloActivo.name,
+        'delegado': delegado,
+        'fps': (cuadrosPorSegundo * 10).round() / 10,
+        'segundos': ((_ahoraMs() - desde) / 1000).round(),
+      });
+    }
     _cerrado = true;
     _apertura++;
     final c = _camara;

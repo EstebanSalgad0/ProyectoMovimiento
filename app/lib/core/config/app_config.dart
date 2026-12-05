@@ -4,6 +4,14 @@ class AppConfig {
   static const nombreCompleto = 'Proyecto Movimiento';
   static const lema = 'Análisis de movimiento con IA';
   static const version = '3.0.0';
+
+  /// Commit compilado (la CI lo pasa con --dart-define=COMMIT=…).
+  static const commit = String.fromEnvironment('COMMIT', defaultValue: 'local');
+
+  /// Versión con el commit, para saber qué publicación generó cada evento.
+  static String get versionCompleta =>
+      commit == 'local' ? version : '$version+${commit.substring(0, commit.length < 7 ? commit.length : 7)}';
+
   static const nivelMadurez = 'Prototipo TRL 3–4';
 
   /// Duración máxima de un video grabado desde la app.

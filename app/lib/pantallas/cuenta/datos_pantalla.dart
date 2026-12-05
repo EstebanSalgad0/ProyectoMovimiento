@@ -295,6 +295,16 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
                     'servidor. Tus datos se guardan en este navegador.',
                   ),
                 ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.insights_outlined),
+                  title: const Text('Compartir estadísticas anónimas'),
+                  subtitle: const Text(
+                    'Datos técnicos para mejorar la app: si el modelo cargó, su velocidad, errores y ejercicios '
+                    'terminados (repeticiones y puntaje). Nunca imágenes, tu nombre ni tus datos de salud.',
+                  ),
+                  value: ajustes.estadisticasAnonimas,
+                  onChanged: ref.read(ajustesProvider.notifier).cambiarEstadisticasAnonimas,
+                ),
                 if (usuario?.consentimientoFecha != null)
                   ListTile(
                     leading: const Icon(Icons.verified_user_outlined),

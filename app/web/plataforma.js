@@ -3,6 +3,7 @@
 //                  (en vivo y sobre un video), en el mismo dispositivo.
 //   - almacenWeb:  datos de la app en IndexedDB (historial, esqueletos, videos).
 //   - vozWeb:      indicaciones por voz (speechSynthesis).
+//   - telemetriaWeb: eventos anónimos de uso y errores (solo en el sitio publicado).
 //   - archivosWeb: entregar un archivo generado (PDF, JSON) al usuario.
 //
 // La app llama a estas funciones desde lib/plataforma/*_web.dart.
@@ -520,6 +521,128 @@
   });
 
   window.vozWeb = { hablar, callar: callarVoz };
+
+  // ------------------------------------------------------------- telemetría
+  // Eventos anónimos de uso y errores (ver docs/TRAZABILIDAD.md): si el modelo
+  // cargó, cuántos cuadros por segundo logra el equipo, ejercicios terminados y
+  // errores. Nunca imágenes, nombres ni datos de salud (el servidor además
+  // descarta todo campo que no esté en su lista).
+  //  - Solo se envían desde el sitio publicado, no en desarrollo ni en Docker.
+  //  - Hasta que la app dice si están activados, se guardan en una cola; si
+  //    están desactivados, la cola se descarta.
+  //  - Se envían en lotes cada 20 s y al cerrar o esconder la página.
+  const SITIO_PUBLICADO = /(^|\.)proyecto-movimiento\.pages\.dev$/.test(location.hostname);
+  const URL_EVENTOS = new URL('api/eventos', document.baseURI).href;
+  const ENVIO_CADA_MS = 20000;
+  const MAX_COLA = 100;
+  const MAX_LOTE = 50;
+  const MAX_ERRORES = 10;
+
+  const idAzar = () =>
+    window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  const telemetria = {
+    activa: null, // null: la app aún no lo indica
+    instalacion: null,
+    version: null,
+    sesion: idAzar(),
+    cola: [],
+    errores: 0,
+  };
+
+  function infoDispositivo() {
+    const ua = navigator.userAgent;
+    const ipad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1; // iPadOS se presenta como Mac
+    const so = /iPhone|iPad|iPod/.test(ua) || ipad ? 'iOS'
+      : /Android/.test(ua) ? 'Android'
+      : /Windows/.test(ua) ? 'Windows'
+      : /Mac OS X/.test(ua) ? 'macOS'
+      : /CrOS/.test(ua) ? 'ChromeOS'
+      : /Linux/.test(ua) ? 'Linux' : 'otro';
+    const navegadorUsado = /Edg(A|iOS)?\//.test(ua) ? 'Edge'
+      : /SamsungBrowser/.test(ua) ? 'Samsung'
+      : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+      : /OPR\//.test(ua) ? 'Opera'
+      : /Chrome\/|CriOS/.test(ua) ? 'Chrome'
+      : /Safari\//.test(ua) ? 'Safari' : 'otro';
+    const movil = /Mobi|Android|iPhone|iPod/.test(ua) || ipad || /iPad/.test(ua);
+    return {
+      dispositivo: movil ? 'movil' : 'escritorio',
+      so,
+      navegador: navegadorUsado,
+      ancho: screen.width,
+      alto: screen.height,
+      idioma: navigator.language,
+      instalada: (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true,
+    };
+  }
+
+  function registrarEvento(tipo, datos) {
+    if (!SITIO_PUBLICADO || telemetria.activa === false) return;
+    if (tipo === 'error' && ++telemetria.errores > MAX_ERRORES) return;
+    if (tipo === 'app_abierta') datos = Object.assign(infoDispositivo(), datos);
+    telemetria.cola.push({ tipo, momento: new Date().toISOString(), datos: datos || {} });
+    if (telemetria.cola.length > MAX_COLA) telemetria.cola.splice(0, telemetria.cola.length - MAX_COLA);
+  }
+
+  function enviarEventos() {
+    if (!telemetria.activa || !telemetria.instalacion || telemetria.cola.length === 0) return;
+    while (telemetria.cola.length) {
+      const eventos = telemetria.cola.splice(0, MAX_LOTE);
+      const cuerpo = JSON.stringify({
+        instalacion: telemetria.instalacion,
+        sesion: telemetria.sesion,
+        version: telemetria.version,
+        automatizado: navigator.webdriver === true,
+        eventos,
+      });
+      try {
+        const enviado = navigator.sendBeacon && navigator.sendBeacon(URL_EVENTOS, new Blob([cuerpo], { type: 'application/json' }));
+        if (!enviado) {
+          fetch(URL_EVENTOS, { method: 'POST', body: cuerpo, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
+        }
+      } catch (_) {
+        // Sin conexión o bloqueado: los eventos se pierden, la app sigue igual.
+      }
+    }
+  }
+
+  window.addEventListener('error', (e) => {
+    registrarEvento('error', {
+      origen: 'js',
+      mensaje: String((e && e.message) || 'error'),
+      pila: String((e && e.error && e.error.stack) || `${e.filename || ''}:${e.lineno || ''}`),
+    });
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e && e.reason;
+    registrarEvento('error', { origen: 'promesa', mensaje: String((r && r.message) || r), pila: String((r && r.stack) || '') });
+  });
+  setInterval(enviarEventos, ENVIO_CADA_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) enviarEventos();
+  });
+  window.addEventListener('pagehide', enviarEventos);
+
+  window.telemetriaWeb = {
+    /** La app indica si el envío está activado (Cuenta → Datos y privacidad). */
+    configurar(activa, instalacion, version) {
+      telemetria.activa = activa;
+      telemetria.instalacion = instalacion;
+      telemetria.version = version;
+      if (!activa) telemetria.cola = [];
+    },
+    /** [datosJson]: objeto JSON con los datos del evento. */
+    registrar(tipo, datosJson) {
+      let datos = {};
+      try {
+        datos = JSON.parse(datosJson || '{}');
+      } catch (_) {}
+      registrarEvento(tipo, datos);
+    },
+    enviar: enviarEventos,
+    /** Para revisar desde la consola del navegador qué se enviará. */
+    pendientes: () => telemetria.cola.slice(),
+  };
 
   // ---------------------------------------------------------------- archivos
   window.archivosWeb = {

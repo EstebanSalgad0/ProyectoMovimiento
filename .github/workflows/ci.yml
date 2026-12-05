@@ -43,6 +43,13 @@ jobs:
       - run: flutter test
       - name: Compilar la app web
         run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+      # La misma compilación que se probó es la que se publica (job "publicar").
+      - name: Guardar la app compilada
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-web
+          path: app/build/web
+          retention-days: 7
 
   docker:
     runs-on: ubuntu-latest
@@ -66,3 +73,73 @@ jobs:
           name: capturas-e2e
           path: e2e/resultados
           if-no-files-found: ignore
+
+  # Publica la app en Cloudflare Pages (ver docs/DESPLIEGUE.md), solo si pasaron
+  # las pruebas de la app y las de punta a punta:
+  #   - push a main      → producción: https://proyecto-movimiento.pages.dev
+  #   - pull request     → vista previa: https://<rama>.proyecto-movimiento.pages.dev
+  # Sin los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID (o en PRs desde
+  # forks) se omite sin fallar.
+  publicar:
+    needs: [app, docker]
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    concurrency:
+      group: publicar-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: true
+    environment:
+      name: ${{ github.event_name == 'push' && 'produccion' || 'vista-previa' }}
+      url: ${{ steps.publicar.outputs.pages-deployment-alias-url || steps.publicar.outputs.deployment-url }}
+    env:
+      PROYECTO: proyecto-movimiento
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Revisar credenciales de Cloudflare
+        id: credenciales
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "listas=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Faltan los secretos de Cloudflare: no se publica (ver docs/DESPLIEGUE.md)."
+            echo "listas=no" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Descargar la app compilada
+        if: steps.credenciales.outputs.listas == 'si'
+        uses: actions/download-artifact@v4
+        with:
+          name: app-web
+          path: web
+      - name: Crear el proyecto en Cloudflare si no existe
+        if: steps.credenciales.outputs.listas == 'si'
+        run: |
+          if npx --yes wrangler@4 pages project list | grep -q " $PROYECTO "; then
+            echo "El proyecto $PROYECTO ya existe."
+          else
+            npx --yes wrangler@4 pages project create "$PROYECTO" --production-branch=main
+          fi
+      - name: Publicar en Cloudflare Pages
+        id: publicar
+        if: steps.credenciales.outputs.listas == 'si'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: >-
+            pages deploy web
+            --project-name=${{ env.PROYECTO }}
+            --branch=${{ github.head_ref || github.ref_name }}
+            --commit-hash=${{ github.event.pull_request.head.sha || github.sha }}
+            --commit-dirty=true
+      - name: Dirección publicada
+        if: steps.credenciales.outputs.listas == 'si'
+        run: |
+          {
+            echo "### App publicada"
+            echo "- Esta versión: ${{ steps.publicar.outputs.deployment-url }}"
+            echo "- Dirección de la rama: ${{ steps.publicar.outputs.pages-deployment-alias-url }}"
+          } >> "$GITHUB_STEP_SUMMARY"

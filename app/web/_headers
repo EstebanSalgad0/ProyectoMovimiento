@@ -1,0 +1,24 @@
+# Cabeceras de la app publicada en Cloudflare Pages (ver docs/DESPLIEGUE.md).
+# Mismas reglas de caché que docker/web/Caddyfile:
+#  - El modelo de detección, MediaPipe, el motor gráfico y los recursos cambian
+#    poco: el navegador los guarda una semana.
+#  - El resto (index.html, main.dart.js, sw.js…) queda con la regla por defecto
+#    de Cloudflare (max-age=0, must-revalidate): se revisa en cada visita, así
+#    llegan las versiones nuevas.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+
+/pose/*
+  Cache-Control: public, max-age=604800
+
+/assets/*
+  Cache-Control: public, max-age=604800
+
+/canvaskit/*
+  Cache-Control: public, max-age=604800
+
+/icons/*
+  Cache-Control: public, max-age=604800

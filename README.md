@@ -120,9 +120,14 @@ flutter run -d chrome                                  # desarrollo
 flutter build web --release --no-web-resources-cdn     # sitio estático en app/build/web
 ```
 
-`app/build/web` se publica en cualquier hosting con **HTTPS** (GitHub Pages, Netlify, Vercel, Firebase
-Hosting…). No necesita backend. La cámara solo se abre en `https://` o en `localhost`. Detalles en
-[app/README.md](app/README.md).
+`app/build/web` se publica en cualquier hosting con **HTTPS**. No necesita backend. La cámara solo se
+abre en `https://` o en `localhost`. Detalles en [app/README.md](app/README.md).
+
+### Publicada en la nube
+
+La app se publica gratis en **Cloudflare Pages** (<https://proyecto-movimiento.pages.dev>) desde GitHub
+Actions cada vez que se actualiza `main` y pasan las pruebas; cada *pull request* tiene su vista previa.
+Configuración y consejos para mostrarla en una feria: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
 El servidor Python (`servidor/`) ya no es necesario para la app; se mantiene como API opcional y para
 calibrar con la webcam (ver [servidor/README.md](servidor/README.md)).
@@ -189,6 +194,7 @@ inicio**.
   implementó y qué falta (modelo, app, escala y cumplimiento).
 - [Plan de implementación](docs/PLAN_IMPLEMENTACION.md): fases hacia TRL 4–5 con tareas y criterios de
   aceptación.
+- [Despliegue](docs/DESPLIEGUE.md): publicación en Cloudflare Pages y preparación para la feria.
 
 ## Autores
 

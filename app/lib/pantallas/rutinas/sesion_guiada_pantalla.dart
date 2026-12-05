@@ -326,6 +326,7 @@ class _SesionGuiadaPantallaState extends ConsumerState<SesionGuiadaPantalla>
                           _ => PanelEncuadre(
                             ejercicio: c.ejercicio,
                             faltantes: c.faltantes,
+                            consejo: c.consejo,
                             hayPersona: camara.puntos != null,
                             onComenzar: c.comenzarAhora,
                             encabezado:

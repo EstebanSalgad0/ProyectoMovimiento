@@ -12,6 +12,9 @@ class NavegadorMemoria implements Navegador {
   /// Archivos entregados (para verificarlos en las pruebas).
   final List<(String, Uint8List)> entregados = [];
 
+  /// Frases dichas: texto, velocidad y si interrumpen (para las pruebas).
+  final List<(String, double, bool)> frases = [];
+
   @override
   bool get soportaCamara => false;
 
@@ -34,6 +37,13 @@ class NavegadorMemoria implements Navegador {
 
   @override
   void cancelarVideo() {}
+
+  @override
+  void hablar(String texto, {required double velocidad, required bool prioritario}) =>
+      frases.add((texto, velocidad, prioritario));
+
+  @override
+  void callarVoz() {}
 
   @override
   Future<String?> leerTexto(String clave) async => textos[clave];

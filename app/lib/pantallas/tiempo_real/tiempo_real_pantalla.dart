@@ -218,6 +218,7 @@ class _Contenido extends ConsumerWidget {
                       _ => PanelEncuadre(
                         ejercicio: ctrl.ejercicio,
                         faltantes: ctrl.faltantes,
+                        consejo: ctrl.consejo,
                         hayPersona: camara.puntos != null,
                         onComenzar: ctrl.comenzarAhora,
                       ),

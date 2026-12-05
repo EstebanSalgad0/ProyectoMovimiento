@@ -30,7 +30,7 @@ for (const archivo of archivos) {
   const t0 = Date.now();
   let c;
   try {
-    c = await abrirNavegador({ url: URL_APP, camara: CAMARA, ...(prueba.ventana ?? {}) });
+    c = await abrirNavegador({ url: URL_APP, camara: CAMARA, ...(prueba.ventana ?? {}), script: prueba.script });
     const detalle = await prueba.ejecutar(c, { captura: (n) => c.captura(join(RESULTADOS, `${n}.png`)) });
     console.log(`✓ ${prueba.nombre} (${((Date.now() - t0) / 1000).toFixed(0)} s)${detalle ? ' — ' + detalle : ''}`);
     const excepciones = c.consola.filter((l) => l.startsWith('[excepción]'));

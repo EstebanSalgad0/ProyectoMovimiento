@@ -32,9 +32,10 @@ function puertoLibre() {
 
 /**
  * Abre el navegador con una cámara simulada ([camara]: archivo .y4m) en [url].
+ * [script]: código que corre en la página antes que la app.
  * Devuelve { enviar, evaluar, captura, proximoEvento, consola, cerrar }.
  */
-export async function abrirNavegador({ url, camara, ancho = 430, alto = 900, movil = true }) {
+export async function abrirNavegador({ url, camara, ancho = 430, alto = 900, movil = true, script }) {
   const chrome = CANDIDATOS.find((c) => existsSync(c));
   if (!chrome) throw new Error('No encontré Chrome/Chromium. Indica la ruta con la variable CHROME.');
   if (camara && !existsSync(camara)) throw new Error(`No existe la cámara simulada ${camara} (ver e2e/README.md).`);
@@ -145,6 +146,7 @@ export async function abrirNavegador({ url, camara, ancho = 430, alto = 900, mov
   await enviar('Runtime.enable');
   await enviar('Page.enable');
   await enviar('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: movil });
+  if (script) await enviar('Page.addScriptToEvaluateOnNewDocument', { source: script });
   const cargada = proximoEvento('Page.loadEventFired');
   await enviar('Page.navigate', { url });
   await Promise.race([cargada, esperar(30000)]);

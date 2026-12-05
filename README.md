@@ -31,7 +31,7 @@ un video. **Todo el análisis ocurre en el dispositivo**: las imágenes no se en
 
 ## Qué hace
 
-- **Tiempo real en el dispositivo** (sin servidor; sin internet una vez instalada): guía de encuadre, cuenta regresiva,
+- **Tiempo real en el dispositivo** (sin servidor; sin internet una vez instalada): guía de encuadre inteligente (te dice si estás lejos, cortado, de lado o con poca luz), cuenta regresiva,
   esqueleto sobre la cámara, contador de repeticiones, avisos visuales y por voz.
 - **Rutinas guiadas:** 4 rutinas recomendadas y rutinas propias (editor de ejercicios, series,
   repeticiones y descansos). La cámara sigue abierta, cada serie termina sola, los descansos tienen
@@ -167,7 +167,7 @@ según [validacion/README.md](validacion/README.md) y ejecuten `.\levantar.ps1 -
 
 ```bash
 cd servidor && pip install -r requirements-dev.txt && pytest      # 45 tests
-cd app && flutter analyze && flutter test                         # 101 tests
+cd app && flutter analyze && flutter test                         # 117 tests
 cd e2e && node ejecutar.mjs                                       # 5 pruebas de punta a punta (ver e2e/README.md)
 cd app && flutter test test_capturas --update-goldens             # regenera docs/capturas (pantallas y animaciones)
 ```

@@ -22,7 +22,6 @@ dependencies:
   # IndexedDB y descargas.
   web: ^1.1.1
   wakelock_plus: ^1.8.1
-  flutter_tts: ^4.2.5
 
   # Video (selección, grabación y vista previa)
   image_picker: ^1.2.3

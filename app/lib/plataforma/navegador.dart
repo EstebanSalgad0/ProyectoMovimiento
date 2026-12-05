@@ -90,8 +90,13 @@ abstract class CamaraNavegador {
   /// Vista previa (elemento de video del navegador).
   Widget vista();
 
-  /// Empieza a analizar cada cuadro nuevo.
-  void iniciar(void Function(CuadroDetectado? cuadro) alCuadro);
+  /// Mostrar la imagen completa (con franjas) en vez de recortarla para llenar
+  /// la vista.
+  void mostrarCompleta(bool completa);
+
+  /// Empieza a analizar cada cuadro nuevo. [luz]: brillo medio de la imagen
+  /// (0–1), o null si no se pudo medir.
+  void iniciar(void Function(CuadroDetectado? cuadro, double? luz) alCuadro);
   void cerrar();
 }
 
@@ -120,6 +125,11 @@ abstract class Navegador {
     required void Function(int tMs, CuadroDetectado? cuadro, Size tamano, double progreso) alCuadro,
   });
   void cancelarVideo();
+
+  /// Dice [texto] en español. [velocidad]: 1 = normal. Si no es [prioritario] y
+  /// se está hablando, se omite; si lo es, interrumpe.
+  void hablar(String texto, {required double velocidad, required bool prioritario});
+  void callarVoz();
 
   // Almacenamiento
   Future<String?> leerTexto(String clave);

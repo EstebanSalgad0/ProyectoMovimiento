@@ -10,6 +10,7 @@ la recorren como un usuario:
 | `03_analizar_video` | Graba un video webm, lo elige en "Analizar video", lo analiza en el navegador (≥ 2 de ~3 repeticiones) y abre la revisión con el video guardado. |
 | `04_escritorio` | En pantalla ancha la app se ve centrada con el panel de presentación (y el panel es accesible). |
 | `05_sin_conexion` | Tras la primera visita, el service worker guardó la app y el motor gráfico, y la app abre sin red. |
+| `06_voz_iphone` | Con `speechSynthesis` simulado con las reglas de Safari en iPhone (solo habla tras un toque; `cancel()` avisa tarde), la voz dice "Comienza" y el número de cada repetición, en español y a velocidad normal. |
 
 No usan dependencias: Node 22+ controla Chromium con el protocolo DevTools (`lib/cdp.mjs`). La
 interfaz se lee con el árbol de accesibilidad de Flutter (`lib/app.mjs`).

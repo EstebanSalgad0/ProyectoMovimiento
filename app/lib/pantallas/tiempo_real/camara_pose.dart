@@ -69,6 +69,9 @@ class CamaraPose extends ChangeNotifier {
   /// "GPU" o "CPU", según dónde corre el detector.
   String? delegado;
 
+  /// Brillo medio de la imagen (0–1), si el navegador lo pudo medir.
+  double? luz;
+
   /// Modelo que se está usando (con automático, preciso o rápido).
   late ModeloPose modeloActivo = modelo == ModeloPose.automatico
       ? (_equipoLento ? ModeloPose.liviano : ModeloPose.preciso)
@@ -103,6 +106,15 @@ class CamaraPose extends ChangeNotifier {
   }
 
   Widget? vistaPrevia() => _camara?.vista();
+
+  bool _completa = false;
+
+  /// Ver la imagen completa (con franjas) en vez de recortada; se conserva al
+  /// cambiar de cámara.
+  void mostrarCompleta(bool completa) {
+    _completa = completa;
+    _camara?.mostrarCompleta(completa);
+  }
 
   void _notificar() {
     if (!_cerrado) notifyListeners();
@@ -149,6 +161,7 @@ class CamaraPose extends ChangeNotifier {
         return;
       }
       _camara = c;
+      c.mostrarCompleta(_completa);
       _frontalActual = frontal;
       puntos = null;
       tamanoImagen = Size(c.ancho.toDouble(), c.alto.toDouble());
@@ -217,8 +230,11 @@ class CamaraPose extends ChangeNotifier {
         .whenComplete(() => _cambiandoModelo = false);
   }
 
-  void _alCuadro(CuadroDetectado? cuadro) {
+  void _alCuadro(CuadroDetectado? cuadro, [double? luz]) {
     if (_cerrado) return;
+    // Una medición fallida llega como null: el brillo pasa a ser desconocido
+    // (no se conserva un "oscuro" anterior que ya no vale).
+    this.luz = luz;
     var tMs = _ahoraMs();
     if (tMs <= _ultimoTMs) tMs = _ultimoTMs + 1;
     if (_ultimoTMs > 0) {

@@ -126,6 +126,11 @@ abstract class Navegador {
   });
   void cancelarVideo();
 
+  /// Dice [texto] en español. [velocidad]: 1 = normal. Si no es [prioritario] y
+  /// se está hablando, se omite; si lo es, interrumpe.
+  void hablar(String texto, {required double velocidad, required bool prioritario});
+  void callarVoz();
+
   // Almacenamiento
   Future<String?> leerTexto(String clave);
   Future<void> escribirTexto(String clave, String valor);

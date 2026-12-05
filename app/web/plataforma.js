@@ -2,6 +2,7 @@
 //   - poseWeb:     cámara + detección de pose con MediaPipe Pose Landmarker
 //                  (en vivo y sobre un video), en el mismo dispositivo.
 //   - almacenWeb:  datos de la app en IndexedDB (historial, esqueletos, videos).
+//   - vozWeb:      indicaciones por voz (speechSynthesis).
 //   - archivosWeb: entregar un archivo generado (PDF, JSON) al usuario.
 //
 // La app llama a estas funciones desde lib/plataforma/*_web.dart.
@@ -439,6 +440,86 @@
     },
   };
   window.almacenWeb = almacenWeb;
+
+  // --------------------------------------------------------------------- voz
+  // Safari (iPhone) tiene reglas propias:
+  //  - ignora speak(), sin dar error, hasta que se llama dentro de un toque. Las
+  //    indicaciones salen al analizar un cuadro de la cámara, así que en cada
+  //    toque se dice una frase muda hasta que el navegador la acepta.
+  //  - tras cancel(), una frase inmediata puede perderse: se espera un momento.
+  const PAUSA_TRAS_CANCELAR_MS = 60;
+  const sintesis = window.speechSynthesis;
+  let vozHabilitada = false;
+  let fraseActual = null; // se conserva: si se libera, Chrome no avisa que terminó
+  let esperaVoz = null;
+  let vigilanteVoz = null;
+
+  function habilitarVoz() {
+    if (!sintesis || vozHabilitada || fraseActual) return;
+    const muda = new SpeechSynthesisUtterance(' ');
+    muda.volume = 0;
+    muda.onstart = muda.onend = () => {
+      vozHabilitada = true;
+    };
+    sintesis.speak(muda);
+  }
+
+  function idiomaVoz() {
+    const idiomas = sintesis.getVoices().map((v) => v.lang.replace('_', '-'));
+    if (idiomas.includes('es-ES')) return 'es-ES';
+    return idiomas.find((i) => i.toLowerCase().startsWith('es')) || 'es-ES';
+  }
+
+  function callarVoz() {
+    clearTimeout(esperaVoz);
+    clearTimeout(vigilanteVoz);
+    fraseActual = null;
+    if (sintesis) sintesis.cancel();
+  }
+
+  /** Dice [texto]. Si no es prioritario y se está hablando, se omite. */
+  function hablar(texto, velocidad, prioritario) {
+    if (!sintesis || !texto || (fraseActual && !prioritario)) return;
+    const ocupada = !!fraseActual || sintesis.speaking || sintesis.pending;
+    if (ocupada) callarVoz();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = idiomaVoz();
+    u.rate = velocidad;
+    const soltar = () => {
+      if (fraseActual !== u) return;
+      clearTimeout(vigilanteVoz);
+      fraseActual = null;
+    };
+    // Si el navegador nunca avisa el inicio o el término, no se queda muda.
+    const vigilar = (ms) => {
+      clearTimeout(vigilanteVoz);
+      vigilanteVoz = setTimeout(soltar, ms);
+    };
+    u.onstart = () => {
+      if (fraseActual === u) vigilar(15000);
+    };
+    u.onend = u.onerror = soltar;
+    fraseActual = u;
+    const decir = () => {
+      vigilar(3000);
+      sintesis.resume();
+      sintesis.speak(u);
+    };
+    if (ocupada) esperaVoz = setTimeout(decir, PAUSA_TRAS_CANCELAR_MS);
+    else decir();
+  }
+
+  for (const evento of ['touchend', 'mouseup', 'click', 'keydown']) {
+    window.addEventListener(evento, habilitarVoz, { capture: true, passive: true });
+  }
+  // Al volver de otra app, iOS puede pedir otro toque.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    callarVoz();
+    vozHabilitada = false;
+  });
+
+  window.vozWeb = { hablar, callar: callarVoz };
 
   // ---------------------------------------------------------------- archivos
   window.archivosWeb = {

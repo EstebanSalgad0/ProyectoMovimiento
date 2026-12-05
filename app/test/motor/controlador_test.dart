@@ -22,14 +22,6 @@ List<Fotograma> fotogramasDe(String nombre) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() {
-    // Sin plugins en las pruebas: la voz no hace nada.
-    final mensajero = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    for (final canal in ['flutter_tts']) {
-      mensajero.setMockMethodCallHandler(MethodChannel(canal), (_) async => null);
-    }
-  });
-
   ControladorTiempoReal crear(
     CamaraPose camara, {
     int objetivo = 2,

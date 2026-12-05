@@ -1,33 +1,14 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_tts/flutter_tts.dart';
+
+import '../plataforma/navegador.dart';
 
 /// Indicaciones por voz durante el entrenamiento en tiempo real.
 class VozServicio {
-  final FlutterTts _tts = FlutterTts();
-  bool _listo = false;
   double _velocidad = 0.5;
   DateTime _ultima = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// Velocidad de habla (0,35 lenta · 0,5 normal · 0,6 rápida).
-  Future<void> cambiarVelocidad(double velocidad) async {
-    _velocidad = velocidad;
-    if (!_listo) return;
-    try {
-      await _tts.setSpeechRate(velocidad);
-    } catch (_) {}
-  }
-
-  Future<void> _preparar() async {
-    if (_listo) return;
-    try {
-      await _tts.setLanguage('es-ES');
-      await _tts.setSpeechRate(_velocidad);
-      await _tts.awaitSpeakCompletion(false);
-      _listo = true;
-    } catch (e) {
-      debugPrint('Voz no disponible: $e');
-    }
-  }
+  /// Velocidad de habla (0,4 lenta · 0,5 normal · 0,6 rápida).
+  Future<void> cambiarVelocidad(double velocidad) async => _velocidad = velocidad;
 
   /// Si ahora se puede hablar sin interrumpir lo último que se dijo.
   bool disponible({Duration espera = const Duration(seconds: 2)}) => DateTime.now().difference(_ultima) >= espera;
@@ -37,11 +18,9 @@ class VozServicio {
   Future<void> decir(String texto, {bool prioritario = false, Duration espera = const Duration(seconds: 2)}) async {
     if (!prioritario && !disponible(espera: espera)) return;
     _ultima = DateTime.now();
-    await _preparar();
-    if (!_listo) return;
     try {
-      if (prioritario) await _tts.stop();
-      await _tts.speak(texto);
+      // En el navegador la velocidad normal es 1 (en los ajustes, 0,5).
+      navegador.hablar(texto, velocidad: _velocidad * 2, prioritario: prioritario);
     } catch (e) {
       debugPrint('Error de voz: $e');
     }
@@ -49,7 +28,7 @@ class VozServicio {
 
   Future<void> detener() async {
     try {
-      await _tts.stop();
+      navegador.callarVoz();
     } catch (_) {}
   }
 }

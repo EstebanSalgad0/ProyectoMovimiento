@@ -14,6 +14,9 @@ external _PoseJs get _pose;
 @JS('almacenWeb')
 external _AlmacenJs get _almacen;
 
+@JS('vozWeb')
+external _VozJs get _voz;
+
 @JS('archivosWeb')
 external _ArchivosJs get _archivos;
 
@@ -54,6 +57,11 @@ extension type _AlmacenJs._(JSObject _) implements JSObject {
   external JSPromise<JSString?> urlVideo(String clave);
   external JSPromise<JSNumber> tamanoVideos(String prefijo);
   external JSPromise<JSAny?> persistir();
+}
+
+extension type _VozJs._(JSObject _) implements JSObject {
+  external void hablar(String texto, double velocidad, bool prioritario);
+  external void callar();
 }
 
 extension type _ArchivosJs._(JSObject _) implements JSObject {
@@ -179,6 +187,13 @@ class NavegadorWeb implements Navegador {
 
   @override
   void cancelarVideo() => _pose.cancelarVideo();
+
+  @override
+  void hablar(String texto, {required double velocidad, required bool prioritario}) =>
+      _voz.hablar(texto, velocidad, prioritario);
+
+  @override
+  void callarVoz() => _voz.callar();
 
   @override
   Future<String?> leerTexto(String clave) async {

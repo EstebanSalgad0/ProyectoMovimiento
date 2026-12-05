@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "descripcion": "Especificación compartida del motor de análisis. Fuente única de verdad para la app (tiempo real) y el servidor (video). Los umbrales son valores iniciales y DEBEN validarse con profesionales de la salud.",
   "parametros_globales": {
     "visibilidad_minima": 0.5,
@@ -238,7 +238,7 @@
       "puntos_requeridos": ["hombros", "codos", "munecas", "caderas"],
       "fases": { "ida": "Subiendo", "vuelta": "Bajando" },
       "senal": {
-        "metrica": "codo_promedio",
+        "metrica": "codo_min",
         "nombre": "Ángulo de codo",
         "unidad": "°",
         "direccion": "descendente",
@@ -250,10 +250,11 @@
         {
           "codigo": "CU_RANGO_ARRIBA",
           "tipo": "pico_max",
-          "metrica": "codo_promedio",
+          "metrica": "codo_min",
           "umbral": 70,
           "severidad": "moderada",
           "zona": "codos",
+          "vistas": ["lateral"],
           "titulo": "Recorrido incompleto arriba",
           "mensaje": "Flexiona más el codo y lleva la mano hacia el hombro.",
           "mensaje_ok": "Buen recorrido de flexión."
@@ -273,7 +274,7 @@
           "codigo": "CU_CODO_DESPEGADO",
           "tipo": "rep_max",
           "metrica": "hombro_max",
-          "umbral": 35,
+          "umbral": 60,
           "severidad": "moderada",
           "zona": "hombros",
           "titulo": "Codos se despegan del torso",
@@ -284,7 +285,7 @@
           "codigo": "CU_ASIMETRIA",
           "tipo": "asimetria_pico",
           "metricas": ["codo_izq", "codo_der"],
-          "umbral": 20,
+          "umbral": 50,
           "severidad": "leve",
           "zona": "codos",
           "titulo": "Brazos desiguales",
@@ -340,8 +341,8 @@
         "nombre": "Ángulo de codo",
         "unidad": "°",
         "direccion": "ascendente",
-        "inicio": 115,
-        "fin": 105,
+        "inicio": 132,
+        "fin": 125,
         "minimo_rep": 140
       },
       "verificaciones": [

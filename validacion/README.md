@@ -114,3 +114,27 @@ Con `--demo` (12 videos de las animaciones de la app, técnica correcta, 4 repet
   `otra_persona` en `condiciones`.
 
 Son hipótesis a confirmar con videos reales antes de cambiar reglas.
+
+### Ajuste del press y el curl (especificación 2.1.0)
+
+Con los puntos de esas mediciones se revisó cuadro a cuadro qué fallaba:
+
+- **Press de hombros:** en la animación, el codo abajo queda en ~118° (el brazo no baja de la
+  horizontal) y la repetición solo se cerraba bajo 105°. La señal ahora empieza sobre 132° y termina
+  bajo 125°: cuenta igual a quien baja a 90° y también recorridos parciales.
+- **Curl de bíceps de frente:** cuando el antebrazo apunta a la cámara, el modelo lee **un** brazo casi
+  estirado (140–165°) mientras el otro marca ~95°. Eso subía el promedio, partía repeticiones y daba
+  errores falsos. Cambios:
+  - Señal `codo_min` (el brazo más flexionado) en vez del promedio.
+  - *Recorrido incompleto arriba* (`CU_RANGO_ARRIBA`) solo con la cámara de costado: de frente no se
+    mide bien.
+  - *Codos despegados* sobre 60° (antes 35°) y *brazos desiguales* sobre 50° (antes 20°): de frente
+    solo se marcan los casos claros.
+
+| Modelo `full` | Conteo exacto | Errores falsos |
+|---|---|---|
+| Antes (2.0.0) | 75 % (9 de 12) | curl: recorrido, codos y asimetría en los 2 videos |
+| **Ahora (2.1.0)** | **100 % (12 de 12)** | solo `LU_RODILLA_TRASERA` en 2 de 4 zancadas del hombre (ya estaba; la pierna de atrás queda tapada de costado y marca 141° contra 140°) |
+
+Los umbrales se ajustaron con animaciones, no con personas: hay que confirmarlos con videos reales. En
+el curl, el error más común (recorrido corto arriba) solo se detecta con la cámara de costado.

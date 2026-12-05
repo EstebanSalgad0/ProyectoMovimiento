@@ -27,7 +27,8 @@ export async function ejecutar(c, { captura }) {
 
   await tocar(c, 'Finalizar');
   const t = await esperarTexto(c, 'Tu resultado', 30000);
-  afirmar(t.includes('Repeticiones'), 'el resultado no muestra las repeticiones');
+  // Si se finaliza a mitad de una repetición, la etiqueta dice "+1 incompletas".
+  afirmar(/Repeticiones|incompletas/.test(t), 'el resultado no muestra las repeticiones');
   afirmar(t.includes('Revisar movimiento'), 'el resultado no ofrece revisar el movimiento');
   return `${reps}+ repeticiones contadas`;
 }

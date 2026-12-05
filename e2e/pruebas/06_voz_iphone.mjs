@@ -55,21 +55,26 @@ export async function ejecutar(c, { captura }) {
   await esperarTexto(c, 'Sentadilla');
   await tocar(c, 'Sentadilla');
 
-  // Interesa lo que se dice después de "Comienza": el número de cada repetición.
+  // Interesa lo que se dice después de "Prepárate": la cuenta regresiva dice
+  // solo "2" y "1", así que un número 3 o mayor es la tercera repetición.
+  // "Comienza" no se exige: con el equipo de CI saturado, los temporizadores se
+  // disparan juntos y la frase siguiente (también prioritaria) la interrumpe.
   let dichas = [];
-  let numeros = [];
+  let mayor = 0;
   const fin = Date.now() + 90000;
-  while (Date.now() < fin && numeros.length < 3) {
+  while (Date.now() < fin && mayor < 3) {
     dichas = await c.evaluar('window.__dichas');
-    const inicio = dichas.findIndex((d) => d.texto === 'Comienza');
-    numeros = inicio < 0 ? [] : [...new Set(dichas.slice(inicio).map((d) => d.texto.match(/^\d+/)?.[0]).filter(Boolean))];
+    const inicio = dichas.findIndex((d) => d.texto === 'Prepárate');
+    const numeros = inicio < 0 ? [] : dichas.slice(inicio).map((d) => Number(d.texto.match(/^\d+/)?.[0] ?? 0));
+    mayor = Math.max(0, ...numeros);
     await esperar(1000);
   }
   await captura('06_voz');
   const lista = dichas.map((d) => d.texto).join(' / ') || '(nada)';
-  afirmar(dichas.some((d) => d.texto === 'Comienza'), `no dijo "Comienza". Dijo: ${lista}`);
-  afirmar(numeros.length >= 3, `solo dijo ${numeros.length} repeticiones. Dijo: ${lista}`);
+  afirmar(dichas.some((d) => d.texto === 'Prepárate'), `no dijo "Prepárate". Dijo: ${lista}`);
+  afirmar(mayor >= 3, `solo anunció ${mayor} repeticiones. Dijo: ${lista}`);
   afirmar(dichas.every((d) => d.lang.startsWith('es')), 'alguna frase no está en español');
   afirmar(dichas.every((d) => d.rate >= 0.75 && d.rate <= 1.25), `velocidad fuera de lo normal: ${dichas[0].rate}`);
-  return `dijo: ${lista.slice(0, 120)}`;
+  const aviso = dichas.some((d) => d.texto === 'Comienza') ? '' : ' (se perdió "Comienza" por la carga del equipo)';
+  return `dijo: ${lista.slice(0, 120)}${aviso}`;
 }

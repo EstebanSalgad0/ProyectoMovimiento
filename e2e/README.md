@@ -8,7 +8,7 @@ la recorren como un usuario:
 | `01_deteccion` | El modelo carga (GPU o CPU), la cámara abre, se detectan los 33 puntos con coordenadas 3D e IndexedDB guarda y borra datos. |
 | `02_entrenar_en_vivo` | Cuenta demo → Entrenar en vivo → Sentadilla: la serie empieza sola, cuenta al menos 3 repeticiones y muestra el resultado. |
 | `03_analizar_video` | Graba un video webm, lo elige en "Analizar video", lo analiza en el navegador (≥ 2 de ~3 repeticiones) y abre la revisión con el video guardado. |
-| `04_escritorio` | En pantalla ancha la app se ve centrada con el panel de presentación (y el panel es accesible). |
+| `04_escritorio` | En el computador la app usa toda la ventana: navegación lateral e inicio en dos columnas. |
 | `05_sin_conexion` | Tras la primera visita, el service worker guardó la app y el motor gráfico, y la app abre sin red. |
 | `06_voz_iphone` | Con `speechSynthesis` simulado con las reglas de Safari en iPhone (solo habla tras un toque; `cancel()` avisa tarde), la voz dice "Comienza" y el número de cada repetición, en español y a velocidad normal. |
 | `07_telemetria` | En el sitio publicado: la apertura se registra con el tipo de equipo y sin datos personales, sale de la cola y la API la cuenta (`/api/salud`). En Docker o local comprueba que está apagada. |

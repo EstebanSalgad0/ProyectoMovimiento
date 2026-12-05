@@ -20,6 +20,7 @@ import '../../motor/especificacion.dart';
 import '../../rutas.dart';
 import 'componentes_resultado.dart';
 import '../../core/widgets/movimiento.dart';
+import '../../core/utils/adaptable.dart';
 
 class ResultadoPantalla extends ConsumerWidget {
   final String sesionId;
@@ -123,7 +124,7 @@ class ResultadoPantalla extends ConsumerWidget {
       ),
       body: ZonaAparicion(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+          padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28)),
           children: escalonar([
             // Resumen principal
             Tarjeta(

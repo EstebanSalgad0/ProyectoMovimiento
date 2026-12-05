@@ -18,6 +18,7 @@ import '../../modelos/resultado_analisis.dart';
 import '../../modelos/sesion.dart';
 import '../../rutas.dart';
 import '../../core/widgets/movimiento.dart';
+import '../../core/utils/adaptable.dart';
 
 class ProgresoPantalla extends ConsumerStatefulWidget {
   const ProgresoPantalla({super.key});
@@ -43,6 +44,8 @@ class _ProgresoPantallaState extends ConsumerState<ProgresoPantalla> {
     final fechas = [...todas.map((s) => s.fecha), ...evaluaciones.map((e) => e.fecha)];
     final conSensaciones = sesiones.where((s) => s.sensaciones != null).toList();
 
+    final ancha = context.anchoVista >= Anchos.dosColumnas;
+
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -50,7 +53,10 @@ class _ProgresoPantallaState extends ConsumerState<ProgresoPantalla> {
           onRefresh: () => ref.refresh(historialProvider.future),
           child: ZonaAparicion(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+              padding: context.centrado(
+                const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+                maximo: Anchos.contenido,
+              ),
               children: escalonar([
                 Row(
                   children: [
@@ -117,83 +123,174 @@ class _ProgresoPantallaState extends ConsumerState<ProgresoPantalla> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TileEstadistica(
-                          icono: Icons.event_available_rounded,
-                          valor: '${resumen.sesiones}',
-                          etiqueta: 'Sesiones',
+                  if (ancha)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TileEstadistica(
+                            icono: Icons.event_available_rounded,
+                            valor: '${resumen.sesiones}',
+                            etiqueta: 'Sesiones',
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TileEstadistica(
-                          icono: Icons.speed_rounded,
-                          valor: resumen.promedio == null ? '—' : Formato.numero(resumen.promedio!, 0),
-                          etiqueta: 'Puntaje promedio',
-                          color: p.acento,
-                          fondo: p.acentoSuave,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TileEstadistica(
+                            icono: Icons.speed_rounded,
+                            valor: resumen.promedio == null ? '—' : Formato.numero(resumen.promedio!, 0),
+                            etiqueta: 'Puntaje promedio',
+                            color: p.acento,
+                            fondo: p.acentoSuave,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TileEstadistica(
-                          icono: Icons.emoji_events_outlined,
-                          valor: resumen.mejor == null ? '—' : '${resumen.mejor}',
-                          etiqueta: 'Mejor puntaje',
-                          color: p.advertencia,
-                          fondo: p.advertenciaSuave,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TileEstadistica(
+                            icono: Icons.emoji_events_outlined,
+                            valor: resumen.mejor == null ? '—' : '${resumen.mejor}',
+                            etiqueta: 'Mejor puntaje',
+                            color: p.advertencia,
+                            fondo: p.advertenciaSuave,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TileEstadistica(
-                          icono: Icons.repeat_rounded,
-                          valor: '${resumen.repeticiones}',
-                          etiqueta: 'Repeticiones',
-                          color: p.info,
-                          fondo: p.infoSuave,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TileEstadistica(
+                            icono: Icons.repeat_rounded,
+                            valor: '${resumen.repeticiones}',
+                            etiqueta: 'Repeticiones',
+                            color: p.info,
+                            fondo: p.infoSuave,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    )
+                  else ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TileEstadistica(
+                            icono: Icons.event_available_rounded,
+                            valor: '${resumen.sesiones}',
+                            etiqueta: 'Sesiones',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TileEstadistica(
+                            icono: Icons.speed_rounded,
+                            valor: resumen.promedio == null ? '—' : Formato.numero(resumen.promedio!, 0),
+                            etiqueta: 'Puntaje promedio',
+                            color: p.acento,
+                            fondo: p.acentoSuave,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TileEstadistica(
+                            icono: Icons.emoji_events_outlined,
+                            valor: resumen.mejor == null ? '—' : '${resumen.mejor}',
+                            etiqueta: 'Mejor puntaje',
+                            color: p.advertencia,
+                            fondo: p.advertenciaSuave,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TileEstadistica(
+                            icono: Icons.repeat_rounded,
+                            valor: '${resumen.repeticiones}',
+                            etiqueta: 'Repeticiones',
+                            color: p.info,
+                            fondo: p.infoSuave,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 24),
-                  const EncabezadoSeccion(titulo: 'Tus últimas 12 semanas'),
-                  _CalendarioActividad(fechas: fechas),
-                  const SizedBox(height: 24),
-                  if (sesiones.length >= 2) ...[
-                    const EncabezadoSeccion(titulo: 'Evolución del puntaje'),
-                    Tarjeta(
-                      padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
-                      child: _GraficoEvolucion(sesiones: sesiones),
-                    ),
+                  if (ancha)
+                    DosColumnas(
+                      espacio: 28,
+                      primera: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const EncabezadoSeccion(titulo: 'Tus últimas 12 semanas'),
+                          _CalendarioActividad(fechas: fechas),
+                          const SizedBox(height: 24),
+                          if (sesiones.length >= 2) ...[
+                            const EncabezadoSeccion(titulo: 'Evolución del puntaje'),
+                            Tarjeta(
+                              padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
+                              child: _GraficoEvolucion(sesiones: sesiones),
+                            ),
+                            const SizedBox(height: 24),
+                          ],
+                          if (conSensaciones.length >= 2) ...[
+                            const EncabezadoSeccion(titulo: 'Esfuerzo y dolor'),
+                            Tarjeta(
+                              padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
+                              child: _GraficoSensaciones(sesiones: conSensaciones),
+                            ),
+                            const SizedBox(height: 24),
+                          ],
+                        ],
+                      ),
+                      segunda: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _CorreccionesFrecuentes(sesiones: sesiones),
+                          if (evaluaciones.isNotEmpty) ...[
+                            EncabezadoSeccion(
+                              titulo: 'Evaluaciones',
+                              accion: 'Ver todas',
+                              onAccion: () => context.go(Rutas.entrenarEn('evaluaciones')),
+                            ),
+                            _ResumenEvaluaciones(evaluaciones: evaluaciones),
+                            const SizedBox(height: 24),
+                          ],
+                          EncabezadoSeccion(titulo: 'Historial', accion: 'Desliza para borrar', onAccion: null),
+                          ..._historialAgrupado(context, sesiones),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    const EncabezadoSeccion(titulo: 'Tus últimas 12 semanas'),
+                    _CalendarioActividad(fechas: fechas),
                     const SizedBox(height: 24),
+                    if (sesiones.length >= 2) ...[
+                      const EncabezadoSeccion(titulo: 'Evolución del puntaje'),
+                      Tarjeta(
+                        padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
+                        child: _GraficoEvolucion(sesiones: sesiones),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                    if (conSensaciones.length >= 2) ...[
+                      const EncabezadoSeccion(titulo: 'Esfuerzo y dolor'),
+                      Tarjeta(
+                        padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
+                        child: _GraficoSensaciones(sesiones: conSensaciones),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                    _CorreccionesFrecuentes(sesiones: sesiones),
+                    if (evaluaciones.isNotEmpty) ...[
+                      EncabezadoSeccion(
+                        titulo: 'Evaluaciones',
+                        accion: 'Ver todas',
+                        onAccion: () => context.go(Rutas.entrenarEn('evaluaciones')),
+                      ),
+                      _ResumenEvaluaciones(evaluaciones: evaluaciones),
+                      const SizedBox(height: 24),
+                    ],
+                    EncabezadoSeccion(titulo: 'Historial', accion: 'Desliza para borrar', onAccion: null),
+                    ..._historialAgrupado(context, sesiones),
                   ],
-                  if (conSensaciones.length >= 2) ...[
-                    const EncabezadoSeccion(titulo: 'Esfuerzo y dolor'),
-                    Tarjeta(
-                      padding: const EdgeInsets.fromLTRB(8, 18, 18, 8),
-                      child: _GraficoSensaciones(sesiones: conSensaciones),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                  _CorreccionesFrecuentes(sesiones: sesiones),
-                  if (evaluaciones.isNotEmpty) ...[
-                    EncabezadoSeccion(
-                      titulo: 'Evaluaciones',
-                      accion: 'Ver todas',
-                      onAccion: () => context.go(Rutas.entrenarEn('evaluaciones')),
-                    ),
-                    _ResumenEvaluaciones(evaluaciones: evaluaciones),
-                    const SizedBox(height: 24),
-                  ],
-                  EncabezadoSeccion(titulo: 'Historial', accion: 'Desliza para borrar', onAccion: null),
-                  ..._historialAgrupado(context, sesiones),
                 ],
               ]),
             ),

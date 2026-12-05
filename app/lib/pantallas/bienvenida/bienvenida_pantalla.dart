@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
 import '../../core/tema/colores.dart';
 import '../../core/tema/tema.dart';
+import '../../core/utils/adaptable.dart';
 import '../../core/widgets/anillo_puntaje.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
@@ -90,126 +91,163 @@ class _BienvenidaPantallaState extends ConsumerState<BienvenidaPantalla> {
   Widget build(BuildContext context) {
     final p = context.paleta;
     final esUltima = _actual == _contenido.length - 1;
-    return Scaffold(
-      body: Column(
-        children: [
-          Expanded(
-            flex: 11,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: p.gradiente,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(40)),
+    // En pantallas anchas, la ilustración a la izquierda y el texto a la derecha.
+    final ancha = context.anchoVista >= Anchos.dosColumnas;
+    const radio = Radius.circular(40);
+
+    final ilustracion = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: p.gradiente,
+        borderRadius: ancha
+            ? const BorderRadius.only(topRight: radio, bottomRight: radio)
+            : const BorderRadius.vertical(bottom: radio),
+      ),
+      child: SafeArea(
+        bottom: ancha,
+        right: !ancha,
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(ancha ? 32 : 20, ancha ? 20 : 8, 8, 0),
+              child: Row(
+                children: [
+                  LogoMovimiento(tamano: ancha ? 40 : 30),
+                  const SizedBox(width: 8),
+                  Text(
+                    AppConfig.nombreApp,
+                    style: (ancha ? context.textos.titleLarge : context.textos.titleMedium)?.copyWith(
+                      color: AppColores.blanco,
+                    ),
+                  ),
+                  const Spacer(),
+                  // En pantallas anchas, "Saltar" va junto al texto.
+                  if (!ancha) _saltar(esUltima, AppColores.blanco),
+                ],
               ),
-              child: SafeArea(
-                bottom: false,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
-                      child: Row(
-                        children: [
-                          const LogoMovimiento(tamano: 30),
-                          const SizedBox(width: 8),
-                          Text(
-                            AppConfig.nombreApp,
-                            style: context.textos.titleMedium?.copyWith(color: AppColores.blanco),
-                          ),
-                          const Spacer(),
-                          AnimatedOpacity(
-                            opacity: esUltima ? 0 : 1,
-                            duration: const Duration(milliseconds: 200),
-                            child: TextButton(
-                              onPressed: esUltima ? null : _terminar,
-                              style: TextButton.styleFrom(foregroundColor: AppColores.blanco),
-                              child: const Text('Saltar'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: PageView.builder(
-                        controller: _paginas,
-                        itemCount: _contenido.length,
-                        onPageChanged: (i) => setState(() => _actual = i),
-                        itemBuilder: (context, i) => Padding(
-                          padding: const EdgeInsets.fromLTRB(48, 12, 48, 28),
-                          child: HaloClaro(child: _contenido[i].ilustracion(context)),
-                        ),
-                      ),
-                    ),
-                  ],
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _paginas,
+                itemCount: _contenido.length,
+                onPageChanged: (i) => setState(() => _actual = i),
+                itemBuilder: (context, i) => Padding(
+                  padding: ancha
+                      ? const EdgeInsets.fromLTRB(64, 24, 64, 56)
+                      : const EdgeInsets.fromLTRB(48, 12, 48, 28),
+                  child: HaloClaro(child: _contenido[i].ilustracion(context)),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            flex: 8,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(Medidas.margen, 28, Medidas.margen, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Desplazable para pantallas pequeñas o letra grande (accesibilidad).
-                    Expanded(
-                      child: SingleChildScrollView(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 250),
-                          child: Column(
-                            key: ValueKey(_actual),
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(_contenido[_actual].titulo, style: context.textos.headlineMedium),
-                              const SizedBox(height: 12),
-                              Text(
-                                _contenido[_actual].texto,
-                                style: context.textos.bodyLarge?.copyWith(color: p.textoSecundario),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (esUltima)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: Text(AppConfig.avisoMedico, style: context.textos.bodySmall),
-                      ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < _contenido.length; i++)
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            margin: const EdgeInsets.only(right: 6),
-                            width: i == _actual ? 26 : 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: i == _actual ? p.primario : p.borde,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                        const Spacer(),
-                        BotonPrincipal(
-                          texto: esUltima ? 'Comenzar' : 'Siguiente',
-                          icono: esUltima ? Icons.arrow_forward_rounded : null,
-                          expandido: false,
-                          onPressed: _siguiente,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+
+    final texto = SafeArea(
+      top: ancha,
+      left: !ancha,
+      child: Padding(
+        padding: ancha
+            ? const EdgeInsets.fromLTRB(56, 24, 56, 40)
+            : context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 28, Medidas.margen, 16), maximo: 600),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (ancha) Align(alignment: Alignment.centerRight, child: _saltar(esUltima, p.textoSecundario)),
+            if (ancha) const Spacer(),
+            // Desplazable para pantallas pequeñas o letra grande (accesibilidad).
+            Flexible(
+              flex: ancha ? 0 : 1,
+              fit: ancha ? FlexFit.loose : FlexFit.tight,
+              child: SingleChildScrollView(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: Column(
+                    key: ValueKey(_actual),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _contenido[_actual].titulo,
+                        style: ancha ? context.textos.displaySmall : context.textos.headlineMedium,
+                      ),
+                      SizedBox(height: ancha ? 18 : 12),
+                      Text(
+                        _contenido[_actual].texto,
+                        style: (ancha ? context.textos.titleMedium : context.textos.bodyLarge)?.copyWith(
+                          color: p.textoSecundario,
+                          fontWeight: FontWeight.w400,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(height: ancha ? 32 : 12),
+            if (esUltima)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text(AppConfig.avisoMedico, style: context.textos.bodySmall),
+              ),
+            Row(
+              children: [
+                for (var i = 0; i < _contenido.length; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    margin: const EdgeInsets.only(right: 6),
+                    width: i == _actual ? 26 : 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: i == _actual ? p.primario : p.borde,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                const Spacer(),
+                BotonPrincipal(
+                  texto: esUltima ? 'Comenzar' : 'Siguiente',
+                  icono: esUltima ? Icons.arrow_forward_rounded : null,
+                  expandido: false,
+                  onPressed: _siguiente,
+                ),
+              ],
+            ),
+            if (ancha) const Spacer(),
+          ],
+        ),
+      ),
+    );
+
+    return Scaffold(
+      body: ancha
+          ? Row(
+              children: [
+                Expanded(flex: 11, child: ilustracion),
+                Expanded(
+                  flex: 8,
+                  child: AnchoMaximo(maximo: 560, alineacion: Alignment.center, child: texto),
+                ),
+              ],
+            )
+          : Column(
+              children: [
+                Expanded(flex: 11, child: ilustracion),
+                Expanded(flex: 8, child: texto),
+              ],
+            ),
+    );
   }
+
+  Widget _saltar(bool esUltima, Color color) => AnimatedOpacity(
+    opacity: esUltima ? 0 : 1,
+    duration: const Duration(milliseconds: 200),
+    child: TextButton(
+      onPressed: esUltima ? null : _terminar,
+      style: TextButton.styleFrom(foregroundColor: color),
+      child: const Text('Saltar'),
+    ),
+  );
 }
 
 class _Burbuja extends StatelessWidget {

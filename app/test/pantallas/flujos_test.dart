@@ -173,7 +173,7 @@ void main() {
 
   testWidgets('cuenta permite elegir el modelo de detección (caben las 3 opciones)', (tester) async {
     final c = await montarApp(tester, preferencias: _sesionIniciada);
-    await tester.binding.setSurfaceSize(const Size(360, 780)); // teléfono angosto
+    tamanoPantalla(tester, const Size(360, 780)); // teléfono angosto
     await avanzar(tester, 2);
     await tester.tap(find.text('Cuenta').last);
     await avanzar(tester);

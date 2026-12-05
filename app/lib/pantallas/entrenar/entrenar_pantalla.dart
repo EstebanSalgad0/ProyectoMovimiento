@@ -5,6 +5,7 @@ import '../../core/tema/tema.dart';
 import '../ejercicios/catalogo_ejercicios.dart';
 import '../evaluaciones/panel_evaluaciones.dart';
 import '../rutinas/lista_rutinas.dart';
+import '../../core/utils/adaptable.dart';
 
 /// Pestaña "Entrenar": ejercicios sueltos, rutinas guiadas y evaluaciones.
 class EntrenarPantalla extends StatefulWidget {
@@ -45,7 +46,10 @@ class _EntrenarPantallaState extends State<EntrenarPantalla> with SingleTickerPr
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 4),
+              padding: context.centrado(
+                const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 4),
+                maximo: Anchos.contenido,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -58,16 +62,22 @@ class _EntrenarPantallaState extends State<EntrenarPantalla> with SingleTickerPr
                 ],
               ),
             ),
-            TabBar(
-              controller: _tabs,
-              labelStyle: context.textos.titleSmall,
-              unselectedLabelColor: p.textoSecundario,
-              dividerColor: p.borde,
-              tabs: const [
-                Tab(text: 'Ejercicios'),
-                Tab(text: 'Rutinas'),
-                Tab(text: 'Evaluaciones'),
-              ],
+            // En pantallas anchas, las pestañas a la izquierda y no repartidas en todo el ancho.
+            Padding(
+              padding: context.centrado(EdgeInsets.zero, maximo: Anchos.contenido - 2 * Medidas.margen),
+              child: TabBar(
+                controller: _tabs,
+                isScrollable: context.pantallaAmplia,
+                tabAlignment: context.pantallaAmplia ? TabAlignment.start : null,
+                labelStyle: context.textos.titleSmall,
+                unselectedLabelColor: p.textoSecundario,
+                dividerColor: p.borde,
+                tabs: const [
+                  Tab(text: 'Ejercicios'),
+                  Tab(text: 'Rutinas'),
+                  Tab(text: 'Evaluaciones'),
+                ],
+              ),
             ),
             Expanded(
               child: TabBarView(

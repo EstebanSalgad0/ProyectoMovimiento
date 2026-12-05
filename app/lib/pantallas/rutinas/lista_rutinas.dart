@@ -10,6 +10,7 @@ import '../../estado/proveedores.dart';
 import '../../modelos/rutina.dart';
 import '../../rutas.dart';
 import '../../core/widgets/movimiento.dart';
+import '../../core/utils/adaptable.dart';
 
 /// Rutinas predefinidas y propias (sección de Entrenar).
 class ListaRutinas extends ConsumerWidget {
@@ -26,7 +27,10 @@ class ListaRutinas extends ConsumerWidget {
 
     return ZonaAparicion(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+        padding: context.centrado(
+          const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+          maximo: Anchos.contenido,
+        ),
         children: escalonar([
           Material(
             color: p.primarioSuave,

@@ -69,8 +69,7 @@ Future<ProviderContainer> _montarConNavegador(
     ],
   );
   addTearDown(contenedor.dispose);
-  await tester.binding.setSurfaceSize(const Size(430, 932));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tamanoPantalla(tester, const Size(430, 932));
   await tester.pumpWidget(UncontrolledProviderScope(container: contenedor, child: const MiApp()));
   await avanzar(tester);
   return contenedor;

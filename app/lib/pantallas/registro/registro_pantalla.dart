@@ -6,6 +6,7 @@ import '../../core/tema/colores.dart';
 import '../../core/tema/tema.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/usuario.dart';
 
@@ -74,7 +75,7 @@ class _RegistroPantallaState extends ConsumerState<RegistroPantalla> {
         child: Form(
           key: _formulario,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+            padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28)),
             children: [
               Text(
                 'Crea tu perfil para guardar tus sesiones y seguir tu progreso.',

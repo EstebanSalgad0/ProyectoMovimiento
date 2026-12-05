@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/config/app_config.dart';
 import '../../core/tema/colores.dart';
 import '../../core/tema/tema.dart';
+import '../../core/utils/adaptable.dart';
+import '../../core/widgets/panel_marca.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/logo.dart';
@@ -72,6 +74,31 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
   @override
   Widget build(BuildContext context) {
     final p = context.paleta;
+    // En pantallas anchas: la marca a la izquierda y el formulario a la derecha.
+    if (context.anchoVista >= Anchos.dosColumnas) {
+      return Scaffold(
+        body: Row(
+          children: [
+            const Expanded(flex: 6, child: PanelMarca()),
+            Expanded(
+              flex: 5,
+              child: SafeArea(
+                left: false,
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: _contenidoFormulario(context),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
@@ -130,122 +157,121 @@ class _LoginPantallaState extends ConsumerState<LoginPantalla> {
             Transform.translate(
               offset: const Offset(0, -32),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
-                child: Column(
-                  children: [
-                    Tarjeta(
-                      padding: const EdgeInsets.all(22),
-                      child: Form(
-                        key: _formulario,
-                        child: AutofillGroup(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Iniciar sesión', style: context.textos.titleLarge),
-                              const SizedBox(height: 4),
-                              Text('Ingresa para continuar con tus sesiones.', style: context.textos.bodySmall),
-                              const SizedBox(height: 22),
-                              TextFormField(
-                                controller: _usuarioCtrl,
-                                autofillHints: const [AutofillHints.username],
-                                textInputAction: TextInputAction.next,
-                                autocorrect: false,
-                                decoration: const InputDecoration(
-                                  labelText: 'Usuario',
-                                  prefixIcon: Icon(Icons.person_outline_rounded),
-                                ),
-                                validator: (v) => (v == null || v.trim().isEmpty) ? 'Ingresa tu usuario' : null,
-                              ),
-                              const SizedBox(height: 14),
-                              TextFormField(
-                                controller: _contrasenaCtrl,
-                                obscureText: !_verContrasena,
-                                autofillHints: const [AutofillHints.password],
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _ingresar(),
-                                decoration: InputDecoration(
-                                  labelText: 'Contraseña',
-                                  prefixIcon: const Icon(Icons.lock_outline_rounded),
-                                  suffixIcon: IconButton(
-                                    tooltip: _verContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña',
-                                    icon: Icon(
-                                      _verContrasena ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                                    ),
-                                    onPressed: () => setState(() => _verContrasena = !_verContrasena),
-                                  ),
-                                ),
-                                validator: (v) => (v == null || v.isEmpty) ? 'Ingresa tu contraseña' : null,
-                              ),
-                              AnimatedSize(
-                                duration: const Duration(milliseconds: 200),
-                                child: _error == null
-                                    ? const SizedBox(height: 22)
-                                    : Padding(
-                                        padding: const EdgeInsets.symmetric(vertical: 14),
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.error_outline_rounded, color: p.peligro, size: 18),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                _error!,
-                                                style: context.textos.bodySmall?.copyWith(color: p.peligro),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                              ),
-                              BotonPrincipal(texto: 'Ingresar', cargando: _cargando, onPressed: _ingresar),
-                              AnimatedSize(
-                                duration: const Duration(milliseconds: 200),
-                                child: _preparandoDemo
-                                    ? Padding(
-                                        padding: const EdgeInsets.only(top: 10),
-                                        child: Text(
-                                          'Preparando los datos de demostración…',
-                                          textAlign: TextAlign.center,
-                                          style: context.textos.bodySmall?.copyWith(color: p.primario),
-                                        ),
-                                      )
-                                    : const SizedBox(width: double.infinity),
-                              ),
-                              const SizedBox(height: 6),
-                              Center(
-                                child: TextButton(
-                                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'La recuperación de contraseña llegará con el backend de usuarios.',
-                                      ),
-                                    ),
-                                  ),
-                                  child: const Text('¿Olvidaste tu contraseña?'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    _CuentasDemo(onElegir: _entrarComo),
-                    const SizedBox(height: 18),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text('¿No tienes cuenta?', style: context.textos.bodyMedium),
-                        TextButton(onPressed: () => context.push(Rutas.registro), child: const Text('Crear cuenta')),
-                      ],
-                    ),
-                  ],
-                ),
+                padding: context.centrado(const EdgeInsets.symmetric(horizontal: Medidas.margen), maximo: 520),
+                child: _contenidoFormulario(context),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// Formulario, cuentas de demostración y enlace para crear cuenta.
+  Widget _contenidoFormulario(BuildContext context) {
+    final p = context.paleta;
+    return Column(
+      children: [
+        Tarjeta(
+          padding: const EdgeInsets.all(22),
+          child: Form(
+            key: _formulario,
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Iniciar sesión', style: context.textos.titleLarge),
+                  const SizedBox(height: 4),
+                  Text('Ingresa para continuar con tus sesiones.', style: context.textos.bodySmall),
+                  const SizedBox(height: 22),
+                  TextFormField(
+                    controller: _usuarioCtrl,
+                    autofillHints: const [AutofillHints.username],
+                    textInputAction: TextInputAction.next,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Usuario',
+                      prefixIcon: Icon(Icons.person_outline_rounded),
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Ingresa tu usuario' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _contrasenaCtrl,
+                    obscureText: !_verContrasena,
+                    autofillHints: const [AutofillHints.password],
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _ingresar(),
+                    decoration: InputDecoration(
+                      labelText: 'Contraseña',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: IconButton(
+                        tooltip: _verContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                        icon: Icon(_verContrasena ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                        onPressed: () => setState(() => _verContrasena = !_verContrasena),
+                      ),
+                    ),
+                    validator: (v) => (v == null || v.isEmpty) ? 'Ingresa tu contraseña' : null,
+                  ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    child: _error == null
+                        ? const SizedBox(height: 22)
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Row(
+                              children: [
+                                Icon(Icons.error_outline_rounded, color: p.peligro, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(_error!, style: context.textos.bodySmall?.copyWith(color: p.peligro)),
+                                ),
+                              ],
+                            ),
+                          ),
+                  ),
+                  BotonPrincipal(texto: 'Ingresar', cargando: _cargando, onPressed: _ingresar),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    child: _preparandoDemo
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(
+                              'Preparando los datos de demostración…',
+                              textAlign: TextAlign.center,
+                              style: context.textos.bodySmall?.copyWith(color: p.primario),
+                            ),
+                          )
+                        : const SizedBox(width: double.infinity),
+                  ),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('La recuperación de contraseña llegará con el backend de usuarios.'),
+                        ),
+                      ),
+                      child: const Text('¿Olvidaste tu contraseña?'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        _CuentasDemo(onElegir: _entrarComo),
+        const SizedBox(height: 18),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('¿No tienes cuenta?', style: context.textos.bodyMedium),
+            TextButton(onPressed: () => context.push(Rutas.registro), child: const Text('Crear cuenta')),
+          ],
+        ),
+      ],
     );
   }
 }

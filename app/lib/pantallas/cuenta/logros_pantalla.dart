@@ -5,6 +5,7 @@ import '../../core/tema/colores.dart';
 import '../../core/tema/tema.dart';
 import '../../core/tema/tipografia.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/logros.dart';
 import '../../modelos/sesion.dart';
@@ -29,7 +30,7 @@ class LogrosPantalla extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Logros')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28)),
         children: [
           Container(
             padding: const EdgeInsets.all(20),

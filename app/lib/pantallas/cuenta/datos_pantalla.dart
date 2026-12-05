@@ -9,6 +9,7 @@ import '../../core/tema/tema.dart';
 import '../../core/utils/formato.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../demo/datos_demo.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/sesion.dart';
@@ -183,7 +184,7 @@ class _DatosPantallaState extends ConsumerState<DatosPantalla> {
     return Scaffold(
       appBar: AppBar(title: const Text('Datos y privacidad')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 32),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 32)),
         children: [
           const EncabezadoSeccion(titulo: 'Compartir con tu profesional'),
           Tarjeta(

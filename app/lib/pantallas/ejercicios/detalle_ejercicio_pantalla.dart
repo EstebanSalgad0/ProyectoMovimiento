@@ -8,6 +8,7 @@ import '../../core/utils/presentacion.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/resultado_analisis.dart';
 import '../../motor/especificacion.dart';
@@ -59,7 +60,7 @@ class DetalleEjercicioPantalla extends ConsumerWidget {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(Medidas.margen, 20, Medidas.margen, 24),
+            padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 20, Medidas.margen, 24)),
             sliver: SliverList.list(
               children: [
                 Text(e.nombre, style: context.textos.headlineMedium),
@@ -199,7 +200,7 @@ class DetalleEjercicioPantalla extends ConsumerWidget {
       ),
       bottomNavigationBar: SafeArea(
         child: Container(
-          padding: const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 8),
+          padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 8)),
           decoration: BoxDecoration(
             color: p.superficie,
             border: Border(top: BorderSide(color: p.borde)),

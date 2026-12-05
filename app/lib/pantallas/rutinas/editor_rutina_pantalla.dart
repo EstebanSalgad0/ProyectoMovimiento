@@ -8,6 +8,7 @@ import '../../core/tema/tipografia.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/rutina.dart';
 import '../../rutas.dart';
@@ -85,7 +86,7 @@ class _EditorRutinaPantallaState extends ConsumerState<EditorRutinaPantalla> {
     return Scaffold(
       appBar: AppBar(title: Text(_original == null ? 'Nueva rutina' : 'Editar rutina')),
       body: ReorderableListView.builder(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28)),
         buildDefaultDragHandles: false,
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

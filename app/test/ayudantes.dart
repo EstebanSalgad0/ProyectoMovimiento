@@ -62,11 +62,18 @@ Future<ProviderContainer> montarApp(
     ],
   );
   addTearDown(contenedor.dispose);
-  await tester.binding.setSurfaceSize(const Size(430, 932));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tamanoPantalla(tester, const Size(430, 932));
   await tester.pumpWidget(UncontrolledProviderScope(container: contenedor, child: const MiApp()));
   await avanzar(tester);
   return contenedor;
+}
+
+/// Simula una pantalla de [tamano] (en píxeles lógicos): la app elige su
+/// diseño (teléfono, tablet o computador) según este tamaño.
+void tamanoPantalla(WidgetTester tester, Size tamano) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = tamano;
+  addTearDown(tester.view.reset);
 }
 
 /// Las ilustraciones se animan en bucle, así que no se usa pumpAndSettle.

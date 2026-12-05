@@ -12,6 +12,7 @@ import '../../core/widgets/hoja_sensaciones.dart';
 import '../../core/widgets/insignia_estado.dart';
 import '../../core/widgets/item_sesion.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/sesion.dart';
 import '../../rutas.dart';
@@ -75,7 +76,7 @@ class ResumenRutinaPantalla extends ConsumerWidget {
         title: const Text('Resumen de la rutina'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28)),
         children: [
           Container(
             padding: const EdgeInsets.all(22),

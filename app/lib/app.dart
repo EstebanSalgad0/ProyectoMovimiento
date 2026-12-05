@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config/app_config.dart';
 import 'core/tema/tema.dart';
 import 'core/widgets/celebrador_logros.dart';
-import 'core/widgets/marco_web.dart';
 import 'estado/proveedores.dart';
 import 'rutas.dart';
+import 'core/utils/adaptable.dart';
 
 class MiApp extends ConsumerWidget {
   const MiApp({super.key});
@@ -22,7 +22,16 @@ class MiApp extends ConsumerWidget {
       darkTheme: AppTema.oscuro,
       themeMode: tema,
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => MarcoWeb(child: CelebradorLogros(child: child ?? const SizedBox.shrink())),
+      builder: (context, child) {
+        final app = CelebradorLogros(child: child ?? const SizedBox.shrink());
+        // En pantallas anchas los avisos no cruzan toda la pantalla.
+        if (!context.pantallaAmplia) return app;
+        final tema = Theme.of(context);
+        return Theme(
+          data: tema.copyWith(snackBarTheme: tema.snackBarTheme.copyWith(width: 520)),
+          child: app,
+        );
+      },
       locale: const Locale('es', 'CL'),
       supportedLocales: const [Locale('es', 'CL'), Locale('es')],
       localizationsDelegates: const [

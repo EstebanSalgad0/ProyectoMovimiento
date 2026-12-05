@@ -10,6 +10,7 @@ import '../../core/utils/formato.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/usuario.dart';
 
@@ -117,7 +118,7 @@ class _PerfilPantallaState extends ConsumerState<PerfilPantalla> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 32),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 32)),
         children: [
           if (inicial) ...[
             Text('¡Hola, ${_u.primerNombre}!', style: context.textos.headlineSmall),

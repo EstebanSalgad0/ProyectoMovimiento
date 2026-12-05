@@ -10,6 +10,7 @@ import '../../core/utils/formato.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/evaluacion.dart';
 import '../../modelos/sesion.dart';
@@ -263,7 +264,7 @@ class _Intro extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Prueba de 30 segundos')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28)),
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(Medidas.radioL),
@@ -410,7 +411,7 @@ class _Resultado extends ConsumerWidget {
         title: const Text('Tu resultado'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28)),
         children: [
           Tarjeta(
             padding: const EdgeInsets.all(22),

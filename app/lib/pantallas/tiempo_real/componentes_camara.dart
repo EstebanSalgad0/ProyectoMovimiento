@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/tema/colores.dart';
+import '../../core/utils/adaptable.dart';
 import '../../core/tema/tipografia.dart';
 import '../../core/utils/formato.dart';
 import '../../core/utils/presentacion.dart';
@@ -48,11 +51,17 @@ class VistaCamaraPose extends StatelessWidget {
     final tamano = camara.tamanoImagen;
     return LayoutBuilder(
       builder: (context, restricciones) {
-        // La imagen se recorta para llenar la vista (object-fit: cover), salvo
-        // que sea horizontal en una vista vertical (webcam de computador): ahí
-        // se recortaría a los lados y la persona podría quedar fuera de la
-        // pantalla aunque el modelo la vea, así que se muestra completa.
-        final completa = tamanoVista.width > tamanoVista.height && restricciones.maxHeight > restricciones.maxWidth;
+        // La imagen se recorta para llenar la vista (object-fit: cover) si se
+        // pierde poco. Arriba y abajo casi nada (se cortarían la cabeza o los
+        // pies); a los costados, hasta un 30 %. Si no (webcam horizontal en un
+        // teléfono, imagen 4:3 en una pantalla 16:9…), se muestra completa.
+        final escala = math.max(
+          restricciones.maxWidth / tamanoVista.width,
+          restricciones.maxHeight / tamanoVista.height,
+        );
+        final altoVisible = restricciones.maxHeight / (tamanoVista.height * escala);
+        final anchoVisible = restricciones.maxWidth / (tamanoVista.width * escala);
+        final completa = altoVisible < 0.92 || anchoVisible < 0.7;
         camara.mostrarCompleta(completa);
         return _capas(vista, tamanoVista, puntos, tamano, completa ? BoxFit.contain : BoxFit.cover);
       },
@@ -345,90 +354,107 @@ class PanelEncuadre extends StatelessWidget {
         : c != null
         ? c.titulo
         : 'Ubícate para que se vea todo tu cuerpo';
-    return Column(
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(36, 20, 36, 20),
-            child: CustomPaint(
-              painter: _PintorMarco(
+    final marco = Padding(
+      padding: const EdgeInsets.fromLTRB(36, 20, 36, 20),
+      child: CustomPaint(
+        painter: _PintorMarco(
+          color: perfecto
+              ? PaletaApp.oscuro.exito
+              : listo
+              ? PaletaApp.oscuro.advertencia
+              : AppColores.blanco.withValues(alpha: 0.75),
+        ),
+        child: const SizedBox.expand(),
+      ),
+    );
+    final tarjeta = Tarjeta(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (encabezado != null) ...[
+            Text(encabezado!, style: context.textos.labelMedium?.copyWith(color: p.primario)),
+            const SizedBox(height: 6),
+          ],
+          Row(
+            children: [
+              Icon(
+                perfecto
+                    ? Icons.check_circle_rounded
+                    : c != null
+                    ? _iconoConsejo(c.tipo)
+                    : Icons.center_focus_strong_rounded,
                 color: perfecto
-                    ? PaletaApp.oscuro.exito
-                    : listo
-                    ? PaletaApp.oscuro.advertencia
-                    : AppColores.blanco.withValues(alpha: 0.75),
+                    ? p.exito
+                    : c != null && !c.bloquea
+                    ? p.advertencia
+                    : p.primario,
               ),
-              child: const SizedBox.expand(),
-            ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(titulo, style: context.textos.titleSmall)),
+            ],
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Tarjeta(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (encabezado != null) ...[
-                  Text(encabezado!, style: context.textos.labelMedium?.copyWith(color: p.primario)),
-                  const SizedBox(height: 6),
-                ],
-                Row(
-                  children: [
-                    Icon(
-                      perfecto
-                          ? Icons.check_circle_rounded
-                          : c != null
-                          ? _iconoConsejo(c.tipo)
-                          : Icons.center_focus_strong_rounded,
-                      color: perfecto
-                          ? p.exito
-                          : c != null && !c.bloquea
-                          ? p.advertencia
-                          : p.primario,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(titulo, style: context.textos.titleSmall)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  c?.detalle ?? ejercicio.camara,
-                  style: context.textos.bodySmall?.copyWith(color: c != null ? p.texto : null),
-                ),
-                if (c != null && !c.bloquea && listo) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Si no puedes, empezamos igual en unos segundos.',
-                    style: context.textos.labelSmall?.copyWith(color: p.textoSecundario),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final g in ejercicio.puntosRequeridos)
-                      ChipDato(
-                        texto: _capitalizar(nombresGrupo[g]?.split(' ').last ?? g),
-                        icono: faltantes.contains(g) || !hayPersona ? Icons.close_rounded : Icons.check_rounded,
-                        color: faltantes.contains(g) || !hayPersona ? p.peligro : p.exito,
-                        fondo: faltantes.contains(g) || !hayPersona ? p.peligroSuave : p.exitoSuave,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                BotonPrincipal(
-                  texto: 'Comenzar ahora',
-                  icono: Icons.play_arrow_rounded,
-                  variante: VarianteBoton.suave,
-                  onPressed: onComenzar,
-                ),
-              ],
-            ),
+          const SizedBox(height: 10),
+          Text(
+            c?.detalle ?? ejercicio.camara,
+            style: context.textos.bodySmall?.copyWith(color: c != null ? p.texto : null),
           ),
-        ),
-      ],
+          if (c != null && !c.bloquea && listo) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Si no puedes, empezamos igual en unos segundos.',
+              style: context.textos.labelSmall?.copyWith(color: p.textoSecundario),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final g in ejercicio.puntosRequeridos)
+                ChipDato(
+                  texto: _capitalizar(nombresGrupo[g]?.split(' ').last ?? g),
+                  icono: faltantes.contains(g) || !hayPersona ? Icons.close_rounded : Icons.check_rounded,
+                  color: faltantes.contains(g) || !hayPersona ? p.peligro : p.exito,
+                  fondo: faltantes.contains(g) || !hayPersona ? p.peligroSuave : p.exitoSuave,
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          BotonPrincipal(
+            texto: 'Comenzar ahora',
+            icono: Icons.play_arrow_rounded,
+            variante: VarianteBoton.suave,
+            onPressed: onComenzar,
+          ),
+        ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, r) {
+        // Pantalla ancha y horizontal (computador): la tarjeta al costado, para
+        // que el marco aproveche el alto de la imagen.
+        if (r.maxWidth >= Anchos.dosColumnas && r.maxWidth > r.maxHeight) {
+          return Row(
+            children: [
+              Expanded(child: marco),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 0, 20, 20),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(width: 380, child: SingleChildScrollView(child: tarjeta)),
+                ),
+              ),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            Expanded(child: marco),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: tarjeta),
+          ],
+        );
+      },
     );
   }
 
@@ -678,54 +704,61 @@ class HudEntrenamiento extends StatelessWidget {
     final mostrarAviso = aviso != null && DateTime.now().difference(aviso.hora) < const Duration(seconds: 4);
     final faltan = ctrl.faltantes;
     final restante = ctrl.tiempoRestante;
-    return Column(
-      children: [
-        const SizedBox(height: 10),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: faltan.isNotEmpty && ctrl.estado?.valido == false
-              ? BannerAviso(
-                  key: const ValueKey('faltan'),
-                  titulo: 'No se ven ${nombresGrupo[faltan.first] ?? faltan.first}',
-                  detalle: 'Aléjate un poco o ajusta la cámara.',
-                  severidad: Severidad.info,
-                )
-              : mostrarAviso
-              ? BannerAviso(
-                  key: ValueKey(aviso.hora),
-                  titulo: aviso.titulo,
-                  detalle: aviso.detalle,
-                  severidad: aviso.severidad,
-                )
-              : const SizedBox.shrink(),
-        ),
-        if (restante != null) ...[const SizedBox(height: 18), _TiempoRestante(restante: restante, total: ctrl.limite!)],
-        const Spacer(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              ContadorRepeticiones(actual: ctrl.repeticiones, objetivo: restante == null ? ctrl.objetivo : null),
-              const SizedBox(width: 14),
-              Expanded(child: MedidorMovimiento(ctrl: ctrl)),
-            ],
+    // En pantallas anchas, los indicadores en una columna centrada.
+    return AnchoMaximo(
+      maximo: 640,
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: faltan.isNotEmpty && ctrl.estado?.valido == false
+                ? BannerAviso(
+                    key: const ValueKey('faltan'),
+                    titulo: 'No se ven ${nombresGrupo[faltan.first] ?? faltan.first}',
+                    detalle: 'Aléjate un poco o ajusta la cámara.',
+                    severidad: Severidad.info,
+                  )
+                : mostrarAviso
+                ? BannerAviso(
+                    key: ValueKey(aviso.hora),
+                    titulo: aviso.titulo,
+                    detalle: aviso.detalle,
+                    severidad: aviso.severidad,
+                  )
+                : const SizedBox.shrink(),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: FilledButton.icon(
-            onPressed: onBoton,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColores.blanco,
-              foregroundColor: AppColores.marino,
-              minimumSize: const Size.fromHeight(56),
+          if (restante != null) ...[
+            const SizedBox(height: 18),
+            _TiempoRestante(restante: restante, total: ctrl.limite!),
+          ],
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                ContadorRepeticiones(actual: ctrl.repeticiones, objetivo: restante == null ? ctrl.objetivo : null),
+                const SizedBox(width: 14),
+                Expanded(child: MedidorMovimiento(ctrl: ctrl)),
+              ],
             ),
-            icon: Icon(iconoBoton),
-            label: Text(textoBoton),
           ),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: FilledButton.icon(
+              onPressed: onBoton,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColores.blanco,
+                foregroundColor: AppColores.marino,
+                minimumSize: const Size.fromHeight(56),
+              ),
+              icon: Icon(iconoBoton),
+              label: Text(textoBoton),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

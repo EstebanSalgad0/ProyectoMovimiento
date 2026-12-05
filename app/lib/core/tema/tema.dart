@@ -129,6 +129,15 @@ class AppTema {
               IconThemeData(color: estados.contains(WidgetState.selected) ? p.primario : p.textoSecundario, size: 24),
         ),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: p.superficie,
+        indicatorColor: p.primarioSuave,
+        elevation: 0,
+        selectedIconTheme: IconThemeData(color: p.primario, size: 24),
+        unselectedIconTheme: IconThemeData(color: p.textoSecundario, size: 24),
+        selectedLabelTextStyle: textos.labelLarge!.copyWith(color: p.primario, fontWeight: FontWeight.w700),
+        unselectedLabelTextStyle: textos.labelLarge!.copyWith(color: p.textoSecundario),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: p.superficie,
         surfaceTintColor: Colors.transparent,

@@ -9,6 +9,7 @@ import '../../core/widgets/estadistica.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
 import '../../core/widgets/movimiento.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../motor/especificacion.dart';
 import '../../rutas.dart';
@@ -59,7 +60,10 @@ class _CatalogoEjerciciosState extends ConsumerState<CatalogoEjercicios> with Au
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 0),
+          padding: context.centrado(
+            const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 0),
+            maximo: Anchos.contenido,
+          ),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,7 +91,10 @@ class _CatalogoEjerciciosState extends ConsumerState<CatalogoEjercicios> with Au
             height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: Medidas.margen),
+              padding: context.centrado(
+                const EdgeInsets.symmetric(horizontal: Medidas.margen),
+                maximo: Anchos.contenido,
+              ),
               children: [
                 for (final f in _filtros.entries)
                   Padding(
@@ -116,7 +123,10 @@ class _CatalogoEjerciciosState extends ConsumerState<CatalogoEjercicios> with Au
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 32),
+            padding: context.centrado(
+              const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 32),
+              maximo: Anchos.contenido,
+            ),
             sliver: SliverGrid.builder(
               itemCount: visibles.length,
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(

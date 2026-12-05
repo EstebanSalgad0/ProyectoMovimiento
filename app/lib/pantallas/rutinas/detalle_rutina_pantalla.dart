@@ -10,6 +10,7 @@ import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
 import '../../core/widgets/insignia_estado.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/rutina.dart';
 import '../../modelos/sesion.dart';
@@ -93,7 +94,7 @@ class DetalleRutinaPantalla extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 28)),
         children: [
           Container(
             padding: const EdgeInsets.all(20),

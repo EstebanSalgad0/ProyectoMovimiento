@@ -21,6 +21,7 @@ import '../../modelos/sesion.dart';
 import '../../rutas.dart';
 import '../ejercicios/selector_ejercicio.dart';
 import '../../core/widgets/movimiento.dart';
+import '../../core/utils/adaptable.dart';
 
 class InicioPantalla extends ConsumerWidget {
   const InicioPantalla({super.key});
@@ -51,6 +52,180 @@ class InicioPantalla extends ConsumerWidget {
       idRutinaSugerida(usuario?.objetivo, usuario?.edad),
     );
 
+    final saludo = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(Formato.saludo(), style: context.textos.bodyMedium?.copyWith(color: p.textoSecundario)),
+              const SizedBox(height: 2),
+              Text(usuario?.primerNombre ?? 'Hola', style: context.textos.headlineSmall),
+            ],
+          ),
+        ),
+        if (usuario != null)
+          Semantics(
+            button: true,
+            label: 'Ir a mi cuenta',
+            child: InkWell(
+              onTap: () => context.go(Rutas.cuenta),
+              customBorder: const CircleBorder(),
+              child: AvatarUsuario(usuario: usuario, tamano: 48),
+            ),
+          ),
+      ],
+    );
+    final aviso = <Widget>[
+      if (usuario != null && !usuario.perfilCompleto) ...[
+        _AvisoPerfil(avance: usuario.avancePerfil),
+        const SizedBox(height: 14),
+      ],
+    ];
+    final meta = _MetaSemanal(fechas: fechas, meta: usuario?.metaSemanal ?? 3, racha: resumen.racha);
+    final accesos = Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _Acceso(
+                icono: Icons.videocam_rounded,
+                titulo: 'Entrenar en vivo',
+                detalle: 'Con correcciones',
+                color: p.primario,
+                fondo: p.primarioSuave,
+                onTap: () => _entrenar(context),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Acceso(
+                icono: Icons.playlist_play_rounded,
+                titulo: 'Rutinas',
+                detalle: 'Series guiadas',
+                color: p.acento,
+                fondo: p.acentoSuave,
+                onTap: () => context.go(Rutas.entrenarEn('rutinas')),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _Acceso(
+                icono: Icons.video_library_rounded,
+                titulo: 'Analizar video',
+                detalle: 'Galería o cámara',
+                color: p.info,
+                fondo: p.infoSuave,
+                onTap: () => context.push(Rutas.preparacion),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _Acceso(
+                icono: Icons.monitor_heart_outlined,
+                titulo: 'Evaluarme',
+                detalle: 'Pruebas funcionales',
+                color: p.advertencia,
+                fondo: p.advertenciaSuave,
+                onTap: () => context.go(Rutas.entrenarEn('evaluaciones')),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    final paraTi = <Widget>[
+      if (recomendaciones.isNotEmpty) ...[
+        const EncabezadoSeccion(titulo: 'Para ti'),
+        for (final r in recomendaciones) ...[_TarjetaRecomendacion(recomendacion: r), const SizedBox(height: 10)],
+      ],
+    ];
+    final bloqueSugerida = <Widget>[
+      if (sugerida != null) ...[
+        EncabezadoSeccion(
+          titulo: 'Rutina sugerida',
+          accion: 'Ver rutinas',
+          onAccion: () => context.go(Rutas.entrenarEn('rutinas')),
+        ),
+        _TarjetaHoy(rutina: sugerida),
+      ],
+    ];
+    final indicadores = Row(
+      children: [
+        Expanded(
+          child: TileEstadistica(
+            icono: Icons.calendar_today_rounded,
+            valor: '${resumen.sesionesSemana}',
+            etiqueta: 'En 7 días',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TileEstadistica(
+            icono: Icons.speed_rounded,
+            valor: resumen.promedio == null ? '—' : Formato.numero(resumen.promedio!, 0),
+            etiqueta: 'Promedio',
+            color: p.acento,
+            fondo: p.acentoSuave,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TileEstadistica(
+            icono: Icons.repeat_rounded,
+            valor: '${resumen.repeticiones}',
+            etiqueta: 'Repeticiones',
+            color: p.info,
+            fondo: p.infoSuave,
+          ),
+        ),
+      ],
+    );
+    final actividad = <Widget>[
+      EncabezadoSeccion(
+        titulo: 'Actividad reciente',
+        accion: sesiones.isEmpty ? null : 'Ver todo',
+        onAccion: () => context.go(Rutas.progreso),
+      ),
+      if (historial.isLoading && sesiones.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (sesiones.isEmpty)
+        EstadoVacio(
+          icono: Icons.directions_run_rounded,
+          titulo: 'Aún no tienes sesiones',
+          mensaje: 'Haz tu primer análisis en tiempo real o sube un video para ver tus resultados aquí.',
+          accion: FilledButton.icon(
+            onPressed: () => _entrenar(context),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Comenzar'),
+          ),
+        )
+      else
+        for (final s in sesiones.take(4))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: ItemSesion(
+              sesion: s,
+              onTap: () => context.push(Rutas.sesion(s.id), extra: s),
+            ),
+          ),
+    ];
+    final avisoMedico = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline_rounded, size: 16, color: p.textoTerciario),
+        const SizedBox(width: 8),
+        Expanded(child: Text(AppConfig.avisoMedico, style: context.textos.bodySmall)),
+      ],
+    );
+
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -58,189 +233,59 @@ class InicioPantalla extends ConsumerWidget {
           onRefresh: () => ref.refresh(historialProvider.future),
           child: ZonaAparicion(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 32),
-              children: escalonar([
-                // Saludo
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(Formato.saludo(), style: context.textos.bodyMedium?.copyWith(color: p.textoSecundario)),
-                          const SizedBox(height: 2),
-                          Text(usuario?.primerNombre ?? 'Hola', style: context.textos.headlineSmall),
-                        ],
-                      ),
-                    ),
-                    if (usuario != null)
-                      Semantics(
-                        button: true,
-                        label: 'Ir a mi cuenta',
-                        child: InkWell(
-                          onTap: () => context.go(Rutas.cuenta),
-                          customBorder: const CircleBorder(),
-                          child: AvatarUsuario(usuario: usuario, tamano: 48),
+              padding: context.centrado(
+                const EdgeInsets.fromLTRB(Medidas.margen, 12, Medidas.margen, 32),
+                maximo: Anchos.contenido,
+              ),
+              children: escalonar(
+                context.anchoVista >= Anchos.dosColumnas
+                    ? [
+                        saludo,
+                        const SizedBox(height: 22),
+                        ...aviso,
+                        DosColumnas(
+                          flexPrimera: 11,
+                          flexSegunda: 10,
+                          espacio: 28,
+                          primera: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              meta,
+                              const SizedBox(height: 14),
+                              accesos,
+                              const SizedBox(height: 14),
+                              indicadores,
+                              if (bloqueSugerida.isNotEmpty) ...[const SizedBox(height: 26), ...bloqueSugerida],
+                            ],
+                          ),
+                          segunda: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (paraTi.isNotEmpty) ...[...paraTi, const SizedBox(height: 16)],
+                              ...actividad,
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                if (usuario != null && !usuario.perfilCompleto) ...[
-                  _AvisoPerfil(avance: usuario.avancePerfil),
-                  const SizedBox(height: 14),
-                ],
-
-                _MetaSemanal(fechas: fechas, meta: usuario?.metaSemanal ?? 3, racha: resumen.racha),
-                const SizedBox(height: 14),
-
-                // Accesos rápidos
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Acceso(
-                        icono: Icons.videocam_rounded,
-                        titulo: 'Entrenar en vivo',
-                        detalle: 'Con correcciones',
-                        color: p.primario,
-                        fondo: p.primarioSuave,
-                        onTap: () => _entrenar(context),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Acceso(
-                        icono: Icons.playlist_play_rounded,
-                        titulo: 'Rutinas',
-                        detalle: 'Series guiadas',
-                        color: p.acento,
-                        fondo: p.acentoSuave,
-                        onTap: () => context.go(Rutas.entrenarEn('rutinas')),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _Acceso(
-                        icono: Icons.video_library_rounded,
-                        titulo: 'Analizar video',
-                        detalle: 'Galería o cámara',
-                        color: p.info,
-                        fondo: p.infoSuave,
-                        onTap: () => context.push(Rutas.preparacion),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _Acceso(
-                        icono: Icons.monitor_heart_outlined,
-                        titulo: 'Evaluarme',
-                        detalle: 'Pruebas funcionales',
-                        color: p.advertencia,
-                        fondo: p.advertenciaSuave,
-                        onTap: () => context.go(Rutas.entrenarEn('evaluaciones')),
-                      ),
-                    ),
-                  ],
-                ),
-
-                if (recomendaciones.isNotEmpty) ...[
-                  const SizedBox(height: 26),
-                  const EncabezadoSeccion(titulo: 'Para ti'),
-                  for (final r in recomendaciones) ...[
-                    _TarjetaRecomendacion(recomendacion: r),
-                    const SizedBox(height: 10),
-                  ],
-                ],
-
-                if (sugerida != null) ...[
-                  const SizedBox(height: 16),
-                  EncabezadoSeccion(
-                    titulo: 'Rutina sugerida',
-                    accion: 'Ver rutinas',
-                    onAccion: () => context.go(Rutas.entrenarEn('rutinas')),
-                  ),
-                  _TarjetaHoy(rutina: sugerida),
-                ],
-                const SizedBox(height: 26),
-
-                // Indicadores
-                Row(
-                  children: [
-                    Expanded(
-                      child: TileEstadistica(
-                        icono: Icons.calendar_today_rounded,
-                        valor: '${resumen.sesionesSemana}',
-                        etiqueta: 'En 7 días',
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TileEstadistica(
-                        icono: Icons.speed_rounded,
-                        valor: resumen.promedio == null ? '—' : Formato.numero(resumen.promedio!, 0),
-                        etiqueta: 'Promedio',
-                        color: p.acento,
-                        fondo: p.acentoSuave,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TileEstadistica(
-                        icono: Icons.repeat_rounded,
-                        valor: '${resumen.repeticiones}',
-                        etiqueta: 'Repeticiones',
-                        color: p.info,
-                        fondo: p.infoSuave,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 26),
-
-                EncabezadoSeccion(
-                  titulo: 'Actividad reciente',
-                  accion: sesiones.isEmpty ? null : 'Ver todo',
-                  onAccion: () => context.go(Rutas.progreso),
-                ),
-                if (historial.isLoading && sesiones.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (sesiones.isEmpty)
-                  EstadoVacio(
-                    icono: Icons.directions_run_rounded,
-                    titulo: 'Aún no tienes sesiones',
-                    mensaje: 'Haz tu primer análisis en tiempo real o sube un video para ver tus resultados aquí.',
-                    accion: FilledButton.icon(
-                      onPressed: () => _entrenar(context),
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('Comenzar'),
-                    ),
-                  )
-                else
-                  for (final s in sesiones.take(4))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: ItemSesion(
-                        sesion: s,
-                        onTap: () => context.push(Rutas.sesion(s.id), extra: s),
-                      ),
-                    ),
-                const SizedBox(height: 18),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline_rounded, size: 16, color: p.textoTerciario),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(AppConfig.avisoMedico, style: context.textos.bodySmall)),
-                  ],
-                ),
-              ]),
+                        const SizedBox(height: 18),
+                        avisoMedico,
+                      ]
+                    : [
+                        saludo,
+                        const SizedBox(height: 18),
+                        ...aviso,
+                        meta,
+                        const SizedBox(height: 14),
+                        accesos,
+                        if (paraTi.isNotEmpty) ...[const SizedBox(height: 26), ...paraTi],
+                        if (bloqueSugerida.isNotEmpty) ...[const SizedBox(height: 16), ...bloqueSugerida],
+                        const SizedBox(height: 26),
+                        indicadores,
+                        const SizedBox(height: 26),
+                        ...actividad,
+                        const SizedBox(height: 18),
+                        avisoMedico,
+                      ],
+              ),
             ),
           ),
         ),

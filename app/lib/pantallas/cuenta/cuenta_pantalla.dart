@@ -15,6 +15,7 @@ import '../../rutas.dart';
 import '../../servicios/auth_servicio.dart';
 import '../../plataforma/navegador.dart';
 import '../../core/widgets/movimiento.dart';
+import '../../core/utils/adaptable.dart';
 
 /// Perfil, logros, ajustes de entrenamiento, apariencia, detector y datos.
 class CuentaPantalla extends ConsumerWidget {
@@ -57,7 +58,7 @@ class CuentaPantalla extends ConsumerWidget {
         bottom: false,
         child: ZonaAparicion(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+            padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32)),
             children: escalonar([
               Text('Cuenta', style: context.textos.headlineMedium),
               const SizedBox(height: 16),

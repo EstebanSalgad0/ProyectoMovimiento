@@ -12,6 +12,7 @@ import '../../estado/proveedores.dart';
 import '../../modelos/evaluacion.dart';
 import '../../rutas.dart';
 import '../../core/widgets/movimiento.dart';
+import '../../core/utils/adaptable.dart';
 
 /// Pruebas funcionales disponibles y su historial (sección de Entrenar).
 class PanelEvaluaciones extends ConsumerWidget {
@@ -29,7 +30,7 @@ class PanelEvaluaciones extends ConsumerWidget {
 
     return ZonaAparicion(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 16, Medidas.margen, 32)),
         children: escalonar([
           Tarjeta(
             padding: const EdgeInsets.all(18),

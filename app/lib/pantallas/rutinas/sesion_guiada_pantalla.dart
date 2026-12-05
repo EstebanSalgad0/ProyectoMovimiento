@@ -9,6 +9,7 @@ import '../../core/tema/colores.dart';
 import '../../core/tema/tipografia.dart';
 import '../../core/utils/formato.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../modelos/rutina.dart';
 import '../../modelos/sesion.dart';
@@ -407,7 +408,7 @@ class _PanelDescanso extends StatelessWidget {
     final ejercicio = siguiente == null ? null : spec.buscar(siguiente.item.ejercicioId);
     final blanco70 = AppColores.blanco.withValues(alpha: 0.7);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      padding: context.centrado(const EdgeInsets.fromLTRB(20, 24, 20, 20)),
       child: Column(
         children: [
           if (ultima != null)

@@ -12,6 +12,7 @@ import '../../core/utils/presentacion.dart';
 import '../../core/widgets/boton_principal.dart';
 import '../../core/widgets/ilustracion_ejercicio.dart';
 import '../../core/widgets/tarjeta.dart';
+import '../../core/utils/adaptable.dart';
 import '../../estado/proveedores.dart';
 import '../../rutas.dart';
 import '../../servicios/adjuntos_servicio.dart';
@@ -95,7 +96,7 @@ class _PreparacionPantallaState extends ConsumerState<PreparacionPantalla> {
     return Scaffold(
       appBar: AppBar(title: const Text('Analizar video')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 24),
+        padding: context.centrado(const EdgeInsets.fromLTRB(Medidas.margen, 4, Medidas.margen, 24)),
         children: [
           const EncabezadoSeccion(titulo: 'Ejercicio'),
           Tarjeta(

@@ -11,6 +11,7 @@ la recorren como un usuario:
 | `04_escritorio` | En pantalla ancha la app se ve centrada con el panel de presentación (y el panel es accesible). |
 | `05_sin_conexion` | Tras la primera visita, el service worker guardó la app y el motor gráfico, y la app abre sin red. |
 | `06_voz_iphone` | Con `speechSynthesis` simulado con las reglas de Safari en iPhone (solo habla tras un toque; `cancel()` avisa tarde), la voz dice "Comienza" y el número de cada repetición, en español y a velocidad normal. |
+| `07_telemetria` | En el sitio publicado: la apertura se registra con el tipo de equipo y sin datos personales, sale de la cola y la API la cuenta (`/api/salud`). En Docker o local comprueba que está apagada. |
 
 No usan dependencias: Node 22+ controla Chromium con el protocolo DevTools (`lib/cdp.mjs`). La
 interfaz se lee con el árbol de accesibilidad de Flutter (`lib/app.mjs`).

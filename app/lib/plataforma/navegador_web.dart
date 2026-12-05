@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 
@@ -19,6 +20,9 @@ external _VozJs get _voz;
 
 @JS('archivosWeb')
 external _ArchivosJs get _archivos;
+
+@JS('telemetriaWeb')
+external _TelemetriaJs get _telemetria;
 
 extension type _PoseJs._(JSObject _) implements JSObject {
   external bool soportaCamara();
@@ -66,6 +70,11 @@ extension type _VozJs._(JSObject _) implements JSObject {
 
 extension type _ArchivosJs._(JSObject _) implements JSObject {
   external JSPromise<JSString> entregar(String nombre, JSUint8Array bytes, String tipo, String titulo);
+}
+
+extension type _TelemetriaJs._(JSObject _) implements JSObject {
+  external void configurar(bool activa, String instalacion, String version);
+  external void registrar(String tipo, String datosJson);
 }
 
 CuadroDetectado? _cuadro(JSFloat32Array? datos) {
@@ -232,6 +241,19 @@ class NavegadorWeb implements Navegador {
   @override
   Future<void> entregarArchivo(String nombre, Uint8List bytes, {required String tipo, required String titulo}) async {
     await _archivos.entregar(nombre, bytes.toJS, tipo, titulo).toDart;
+  }
+
+  @override
+  void configurarTelemetria({required bool activa, required String instalacion, required String version}) =>
+      _telemetria.configurar(activa, instalacion, version);
+
+  @override
+  void registrarEvento(String tipo, [Map<String, Object?> datos = const {}]) {
+    try {
+      _telemetria.registrar(tipo, jsonEncode(datos, toEncodable: (o) => o.toString()));
+    } catch (e) {
+      debugPrint('Telemetría: $e');
+    }
   }
 }
 

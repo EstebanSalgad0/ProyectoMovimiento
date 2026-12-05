@@ -1,0 +1,8 @@
+{
+  "name": "movimiento-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test pruebas/telemetria.test.mjs"
+  }
+}

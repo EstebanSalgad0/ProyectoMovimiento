@@ -19,6 +19,7 @@ import '../servicios/adjuntos_servicio.dart';
 import '../servicios/auth_servicio.dart';
 import '../servicios/evaluaciones_servicio.dart';
 import '../servicios/historial_servicio.dart';
+import '../servicios/telemetria_servicio.dart';
 import '../servicios/voz_servicio.dart';
 
 // ----------------------------------------------------------------- base
@@ -27,6 +28,11 @@ final preferenciasProvider = Provider<SharedPreferences>((ref) => throw Unimplem
 final especificacionProvider = Provider<Especificacion>((ref) => throw UnimplementedError());
 
 final navegadorProvider = Provider<Navegador>((ref) => navegador);
+
+/// Telemetría anónima (se sobrescribe en main() con la instancia ya iniciada).
+final telemetriaProvider = Provider<Telemetria>(
+  (ref) => Telemetria(ref.watch(preferenciasProvider), ref.watch(navegadorProvider)),
+);
 final historialServicioProvider = Provider<HistorialServicio>(
   (ref) => HistorialNavegador(ref.watch(navegadorProvider)),
 );
@@ -119,6 +125,9 @@ class Ajustes {
   /// Guardar una copia de los videos analizados para revisarlos después.
   final bool guardarVideos;
 
+  /// Enviar estadísticas anónimas de uso y errores (telemetría).
+  final bool estadisticasAnonimas;
+
   const Ajustes({
     required this.tema,
     this.modeloPose = ModeloPose.automatico,
@@ -130,6 +139,7 @@ class Ajustes {
     this.velocidadVoz = 0.5,
     this.vibracion = true,
     this.guardarVideos = true,
+    this.estadisticasAnonimas = true,
   });
 
   Ajustes copyWith({
@@ -143,6 +153,7 @@ class Ajustes {
     double? velocidadVoz,
     bool? vibracion,
     bool? guardarVideos,
+    bool? estadisticasAnonimas,
   }) => Ajustes(
     tema: tema ?? this.tema,
     modeloPose: modeloPose ?? this.modeloPose,
@@ -154,6 +165,7 @@ class Ajustes {
     velocidadVoz: velocidadVoz ?? this.velocidadVoz,
     vibracion: vibracion ?? this.vibracion,
     guardarVideos: guardarVideos ?? this.guardarVideos,
+    estadisticasAnonimas: estadisticasAnonimas ?? this.estadisticasAnonimas,
   );
 }
 
@@ -185,6 +197,7 @@ class AjustesNotifier extends Notifier<Ajustes> {
       velocidadVoz: p.getDouble(_kVelocidad) ?? 0.5,
       vibracion: p.getBool(_kVibracion) ?? true,
       guardarVideos: p.getBool(_kGuardarVideos) ?? true,
+      estadisticasAnonimas: p.getBool(Telemetria.claveActiva) ?? true,
     );
   }
 
@@ -237,6 +250,11 @@ class AjustesNotifier extends Notifier<Ajustes> {
   Future<void> cambiarGuardarVideos(bool guardar) async {
     state = state.copyWith(guardarVideos: guardar);
     await _p.setBool(_kGuardarVideos, guardar);
+  }
+
+  Future<void> cambiarEstadisticasAnonimas(bool activa) async {
+    state = state.copyWith(estadisticasAnonimas: activa);
+    await ref.read(telemetriaProvider).cambiarActiva(activa);
   }
 }
 
@@ -394,6 +412,20 @@ class HistorialNotifier extends AsyncNotifier<List<Sesion>> {
     } catch (e) {
       debugPrint('No se pudo guardar la sesión: $e');
     }
+    ref.read(telemetriaProvider).registrar('serie_terminada', {
+      'ejercicio': resultado.ejercicio,
+      'origen': origen.name,
+      'rutina': rutina != null,
+      'repeticiones': resultado.repeticiones.length,
+      'incompletas': resultado.metricas['repeticiones_incompletas'],
+      'puntaje': resultado.puntaje,
+      'duracion_s': resultado.duracionS,
+      'vista': resultado.calidad?.vista,
+      'codigos': [
+        for (final h in resultado.hallazgos)
+          if (h.severidad != Severidad.info) h.codigo,
+      ],
+    });
     final actual = state.value ?? const <Sesion>[];
     state = AsyncData([sesion, ...actual]);
     return sesion;

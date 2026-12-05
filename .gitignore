@@ -24,3 +24,8 @@ validacion/demo/
 e2e/camara/
 e2e/resultados/
 e2e/.perfil/
+
+# Cloudflare: configuración generada por la CI y archivos locales de wrangler
+cloudflare/wrangler.toml
+cloudflare/.wrangler/
+cloudflare/node_modules/
